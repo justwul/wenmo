@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 from flask import Flask, jsonify, request, send_file, send_from_directory
 
+import agent
 import catman
 import db
 import differ
@@ -74,6 +75,8 @@ def open_conflicts(project_id):
 
 
 def reindex_version_fts(version_id, body):
+    """重建某版本的全文索引。**注意：本函数不提交事务**，
+    调用方要在合适的位置 conn.commit()，否则会一直持有写锁。"""
     conn = db.get_conn()
     conn.execute("DELETE FROM version_fts WHERE version_id=?", (str(version_id),))
     conn.execute(
@@ -133,6 +136,118 @@ def record_changes(version_id, from_version_id, changes):
              ch.get("old_text"), ch.get("new_text"),
              ch.get("similarity"), ch.get("summary")),
         )
+
+
+# ============================================================
+# AI Agent
+# ============================================================
+
+@app.route("/api/agent/status")
+def api_agent_status():
+    return ok(**agent.status())
+
+
+@app.route("/api/agent/chat", methods=["POST"])
+def api_agent_chat():
+    d = request.get_json(force=True) or {}
+    msgs = d.get("messages") or []
+    if not isinstance(msgs, list) or not msgs:
+        return err("没有对话内容")
+    clean = []
+    for m in msgs[-40:]:
+        role = m.get("role")
+        if role in ("user", "assistant") and (m.get("content") or "").strip():
+            clean.append({"role": role, "content": str(m["content"])[:40000]})
+    if not clean:
+        return err("没有有效的对话内容")
+    try:
+        r = agent.chat(clean)
+    except agent.AgentError as e:
+        return err(str(e), 502)
+    return ok(**r)
+
+
+@app.route("/api/agent/config", methods=["POST"])
+def api_agent_config():
+    d = request.get_json(force=True) or {}
+    if d.get("key") is not None and d["key"] and not str(d["key"]).startswith("sk-"):
+        return err("Key 一般以 sk- 开头，核对一下")
+    agent.save_config(d)
+    paths.clear_cache()
+    return ok(**agent.status())
+
+
+# ============================================================
+# 设置
+# ============================================================
+
+@app.route("/api/settings")
+def api_settings():
+    cfg = paths.config() or {}
+    ai = agent.status()
+    return ok(
+        basic={
+            "org_name": paths.setting("org_name") or "",
+            "legacy_root": paths.legacy_root(),
+            "skill_dir": paths.skill_dir(),
+            "port": paths.port(),
+            "data_dir": paths.DATA_DIR,
+            "app_dir": paths.APP_DIR,
+        },
+        ai=ai,
+        about={
+            "name": paths.APP_NAME,
+            "sub": paths.APP_SUB,
+            "version": paths.VERSION,
+            "repo": paths.REPO_URL,
+            "license": "MIT",
+        })
+
+
+@app.route("/api/settings/basic", methods=["POST"])
+def api_settings_basic():
+    d = request.get_json(force=True) or {}
+    cfg = paths.config() or {}
+    if not isinstance(cfg, dict):
+        cfg = {}
+    changed = []
+    for k in ("org_name", "legacy_root", "skill_dir"):
+        if k in d:
+            v = (d.get(k) or "").strip()
+            if v:
+                cfg[k] = v
+            else:
+                cfg.pop(k, None)
+            changed.append(k)
+    if "port" in d:
+        try:
+            p = int(d["port"])
+            if not (1024 <= p <= 65535):
+                return err("端口要在 1024–65535 之间")
+            cfg["port"] = p
+            changed.append("port")
+        except (TypeError, ValueError):
+            return err("端口要是数字")
+    os.makedirs(paths.DATA_DIR, exist_ok=True)
+    tmp = paths.CONFIG_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, paths.CONFIG_PATH)
+    paths.clear_cache()
+    return ok(changed=changed, port=paths.port())
+
+
+@app.route("/api/settings/test-ai", methods=["POST"])
+def api_settings_test_ai():
+    """用当前配置发一次最小请求，验证 Key 和模型通不通。"""
+    try:
+        r = agent.chat([{"role": "user", "content": "只回复两个字：可以"}],
+                       max_rounds=1)
+    except agent.AgentError as e:
+        return err(str(e), 502)
+    return ok(reply=(r.get("reply") or "")[:60],
+              model=r.get("model"), usage=r.get("usage"))
 
 
 # ============ 静态 ============

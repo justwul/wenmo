@@ -23,6 +23,11 @@
 import json
 import os
 
+VERSION = "1.0.0"
+APP_NAME = "文墨"
+APP_SUB = "公文写作台"
+REPO_URL = "https://github.com/justwul/wenmo"
+
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
 ENV_DATA = "GONGWEN_DATA_DIR"
@@ -81,6 +86,12 @@ def config():
     _config_cache["data"] = data
     _config_cache["mtime"] = st.st_mtime
     return data
+
+
+def clear_cache():
+    """改过 config.json 之后调用，让下一次读取拿到新值。"""
+    _config_cache["data"] = {}
+    _config_cache["mtime"] = None
 
 
 def setting(key, default=None):

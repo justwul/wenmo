@@ -380,6 +380,138 @@ button{cursor:pointer;border:none;background:none}
   margin-top:8px;padding-top:8px;border-top:1px solid var(--line-2);
 }
 
+/* AI 助手 */
+.ai-btn{
+  display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;
+  border-radius:16px;border:1px solid var(--accent-line);background:var(--accent-soft);
+  color:var(--accent);font-size:12.5px;font-weight:600;cursor:pointer;
+  font-family:inherit;transition:all var(--t);
+}
+.ai-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.ai-dot{
+  width:6px;height:6px;border-radius:50%;background:var(--accent);
+  box-shadow:0 0 0 3px rgba(180,83,58,.16);
+}
+.ai-btn:hover .ai-dot{background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+
+.ai-panel{
+  position:fixed;top:0;right:0;bottom:0;width:min(460px,92vw);z-index:105;
+  background:var(--surface);border-left:1px solid var(--line);
+  box-shadow:-10px 0 34px rgba(43,38,32,.10);
+  display:flex;flex-direction:column;
+  transform:translateX(100%);transition:transform .24s cubic-bezier(.4,0,.2,1);
+}
+.ai-panel.on{transform:translateX(0)}
+.ai-head{
+  display:flex;align-items:center;gap:8px;padding:14px 16px;
+  border-bottom:1px solid var(--line);flex-shrink:0;
+}
+.ai-head h3{font-size:14px;font-weight:650;flex:1}
+.ai-head .icon-btn{width:26px;height:26px;font-size:12px}
+.ai-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.ai-msg{max-width:100%;font-size:13px;line-height:1.75}
+.ai-msg.user{align-self:flex-end;max-width:86%}
+.ai-msg.user .ai-bubble{
+  background:var(--accent);color:#fff;border-radius:12px 12px 3px 12px;
+  padding:9px 12px;white-space:pre-wrap;word-break:break-word;
+}
+.ai-msg.bot .ai-bubble{
+  background:var(--surface-2);border:1px solid var(--line-2);
+  border-radius:12px 12px 12px 3px;padding:10px 12px;
+  white-space:pre-wrap;word-break:break-word;
+}
+.ai-steps{display:flex;flex-direction:column;gap:4px;margin-bottom:7px}
+.ai-step{
+  display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-3);
+  background:var(--surface-2);border:1px solid var(--line-2);
+  border-radius:6px;padding:4px 8px;
+}
+.ai-step .t{font-weight:600;color:var(--ink-2)}
+.ai-step.bad{color:var(--red);border-color:var(--accent-line)}
+.ai-foot{
+  padding:12px 14px;border-top:1px solid var(--line);flex-shrink:0;
+  display:flex;gap:8px;align-items:flex-end;
+}
+.ai-input{
+  flex:1;resize:none;font-family:inherit;font-size:13px;line-height:1.6;
+  padding:9px 11px;border-radius:9px;border:1px solid var(--line);
+  background:var(--surface-2);outline:none;max-height:130px;
+}
+.ai-input:focus{border-color:var(--accent-line);background:var(--surface)}
+.ai-send{
+  height:36px;padding:0 15px;border-radius:9px;border:none;cursor:pointer;
+  background:var(--accent);color:#fff;font-size:13px;font-weight:600;
+  font-family:inherit;flex-shrink:0;
+}
+.ai-send:disabled{opacity:.45;cursor:default}
+.ai-empty{
+  margin:auto;text-align:center;color:var(--ink-3);font-size:12.5px;line-height:1.9;
+}
+.ai-empty b{display:block;color:var(--ink-2);font-size:14px;margin-bottom:6px}
+.ai-tip{
+  display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;justify-content:center;
+}
+.ai-tip button{
+  font-size:11.5px;padding:5px 10px;border-radius:14px;cursor:pointer;
+  border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);
+  font-family:inherit;
+}
+.ai-tip button:hover{border-color:var(--accent);color:var(--accent)}
+
+/* 设置页 */
+.set-wrap{flex:1;overflow-y:auto;padding:22px 26px}
+.set-tabs{display:flex;gap:4px;margin-bottom:18px}
+.set-tab{
+  padding:7px 15px;border-radius:8px;font-size:13px;cursor:pointer;
+  border:1px solid transparent;background:transparent;color:var(--ink-2);
+  font-family:inherit;
+}
+.set-tab.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.set-tab:hover{color:var(--accent)}
+.set-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:11px;
+  padding:18px 20px;margin-bottom:16px;max-width:720px;
+}
+.set-card h4{font-size:13.5px;font-weight:650;margin-bottom:14px}
+.set-row{display:flex;gap:10px;align-items:flex-start;margin-bottom:13px}
+.set-row label{
+  width:110px;flex-shrink:0;font-size:12.5px;color:var(--ink-2);padding-top:8px;
+}
+.set-row .ctl{flex:1;min-width:0}
+.set-row input,.set-row select,.set-row textarea{
+  width:100%;padding:8px 11px;border-radius:7px;border:1px solid var(--line);
+  background:var(--surface-2);font-size:13px;outline:none;font-family:inherit;
+}
+.set-row input:focus,.set-row select:focus{border-color:var(--accent-line);background:var(--surface)}
+.set-hint{font-size:11.5px;color:var(--ink-3);margin-top:5px;line-height:1.6}
+.set-actions{display:flex;gap:8px;align-items:center;margin-top:4px}
+.set-badge{
+  display:inline-flex;align-items:center;gap:5px;font-size:11.5px;
+  padding:3px 9px;border-radius:12px;background:var(--surface-2);
+  border:1px solid var(--line-2);color:var(--ink-2);
+}
+.set-badge.ok{color:var(--green);border-color:rgba(80,140,90,.35)}
+.set-badge.warn{color:var(--amber);border-color:var(--accent-line)}
+.about-hero{display:flex;gap:16px;align-items:center;margin-bottom:18px}
+.about-hero img{width:64px;height:64px;border-radius:16px}
+.about-hero h2{font-size:19px;font-weight:700;margin-bottom:4px}
+.about-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.about-links a,.about-links button{
+  display:inline-flex;align-items:center;gap:6px;font-size:12.5px;
+  padding:7px 13px;border-radius:8px;border:1px solid var(--line);
+  background:var(--surface-2);color:var(--ink-2);text-decoration:none;
+  cursor:pointer;font-family:inherit;
+}
+.about-links a:hover,.about-links button:hover{
+  border-color:var(--accent);color:var(--accent);
+}
+.coffee{
+  display:flex;gap:14px;align-items:center;padding:14px;border-radius:10px;
+  background:var(--accent-soft);border:1px solid var(--accent-line);
+}
+.coffee img{width:150px;height:150px;border-radius:8px;background:#fff;object-fit:contain}
+.coffee-txt{font-size:12.5px;line-height:1.85;color:var(--ink-2)}
+
 /* 网页获取 */
 .web-panel{
   position:fixed;inset:0;background:rgba(20,18,16,.34);z-index:100;
@@ -807,8 +939,12 @@ mark.wl-mark.neg{
     <button class="nav-btn" data-view="legacy">旧稿</button>
     <button class="nav-btn" data-view="lexicon">词表</button>
     <button class="nav-btn" data-view="wordlib">校词库</button>
+    <button class="nav-btn" data-view="settings">设置</button>
   </nav>
   <div class="top-right" id="topStats"></div>
+  <button class="ai-btn" id="aiBtn" onclick="toggleAi()" title="AI 助手">
+    <span class="ai-dot"></span>AI
+  </button>
   <button class="icon-btn" id="themeBtn" title="切换日/夜">◐</button>
 </div>
 
@@ -941,6 +1077,18 @@ mark.wl-mark.neg{
     </div>
   </div>
 
+  <!-- ═════════ 设置视图 ═════════ -->
+  <div class="view" id="view-settings">
+    <div class="set-wrap">
+      <div class="set-tabs">
+        <button class="set-tab on" data-tab="basic" onclick="setTab('basic')">基本信息</button>
+        <button class="set-tab" data-tab="ai" onclick="setTab('ai')">AI 设置</button>
+        <button class="set-tab" data-tab="about" onclick="setTab('about')">关于</button>
+      </div>
+      <div id="setBody"></div>
+    </div>
+  </div>
+
   <!-- ═════════ 正负词库视图 ═════════ -->
   <div class="view" id="view-wordlib">
     <div class="lib-wrap">
@@ -984,6 +1132,22 @@ mark.wl-mark.neg{
       </div>
       <div class="lib-grid" id="legacyGrid" style="grid-template-columns:1fr"></div>
     </div>
+  </div>
+</div>
+
+<!-- AI 助手抽屉 -->
+<div class="ai-panel" id="aiPanel">
+  <div class="ai-head">
+    <h3>AI 助手</h3>
+    <button class="icon-btn" onclick="aiClear()" title="清空对话">⌫</button>
+    <button class="icon-btn" onclick="toggleAi()" title="关闭">✕</button>
+  </div>
+  <div class="ai-body" id="aiBody"></div>
+  <div class="ai-foot">
+    <textarea class="ai-input" id="aiInput" rows="1"
+      placeholder="说点什么，比如：把这篇稿子压缩到 800 字"
+      onkeydown="aiKey(event)" oninput="aiGrow(this)"></textarea>
+    <button class="ai-send" id="aiSend" onclick="aiSend()">发送</button>
   </div>
 </div>
 
@@ -1093,6 +1257,7 @@ document.querySelectorAll('.nav-btn').forEach(b=>{
     if(b.dataset.view==='legacy') loadLegacyProjects();
     if(b.dataset.view==='lexicon') loadLexicon();
     if(b.dataset.view==='wordlib') loadWordlib();
+    if(b.dataset.view==='settings') loadSettings();
   };
 });
 
@@ -3189,6 +3354,303 @@ async function catDrop(ev, el){
   }
   toast(`「${d.word}」→ ${to}`);
   await reloadScope(d.scope);
+}
+
+/* ═════════ AI 助手 ═════════ */
+let AI = { msgs: [], busy: false, open: false };
+
+function toggleAi(){
+  AI.open = !AI.open;
+  $('aiPanel').classList.toggle('on', AI.open);
+  if(AI.open && !AI.msgs.length) renderAi();
+  if(AI.open) setTimeout(()=>{ const el=$('aiInput'); el && el.focus(); }, 260);
+}
+
+function aiGrow(el){
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 130) + 'px';
+}
+
+function aiKey(ev){
+  if(ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing){
+    ev.preventDefault();
+    aiSend();
+  }
+}
+
+function aiClear(){
+  AI.msgs = [];
+  renderAi();
+}
+
+function renderAi(){
+  const box = $('aiBody');
+  if(!AI.msgs.length){
+    box.innerHTML = `<div class="ai-empty">
+      <b>AI 助手</b>
+      可以查素材、读稿件版本、联网找资料，<br>也能直接起草和改稿。
+      <div class="ai-tip">
+        <button onclick="aiQuick('这台写作台里有哪些项目和稿件？')">看看我的稿件</button>
+        <button onclick="aiQuick('搜一下最近的素材，说说都有什么')">翻翻素材库</button>
+        <button onclick="aiQuick('帮我把当前这篇稿子通读一遍，列出可以改进的地方')">审一下当前稿</button>
+      </div>
+    </div>`;
+    return;
+  }
+  box.innerHTML = AI.msgs.map(m=>{
+    if(m.role === 'user'){
+      return `<div class="ai-msg user"><div class="ai-bubble">${esc(m.content)}</div></div>`;
+    }
+    const steps = (m.steps||[]).map(s=>
+      `<div class="ai-step${s.ok?'':' bad'}">
+         <span class="t">${esc(s.tool)}</span><span>${esc(s.summary||'')}</span>
+       </div>`).join('');
+    return `<div class="ai-msg bot">
+      ${steps?`<div class="ai-steps">${steps}</div>`:''}
+      <div class="ai-bubble">${esc(m.content||'')}</div>
+      ${m.usage?`<div style="font-size:10.5px;color:var(--ink-3);margin-top:5px">
+         ${m.usage.total_tokens||0} tokens</div>`:''}
+    </div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+function aiQuick(text){
+  $('aiInput').value = text;
+  aiGrow($('aiInput'));
+  aiSend();
+}
+
+async function aiSend(){
+  if(AI.busy) return;
+  const el = $('aiInput');
+  const text = (el.value||'').trim();
+  if(!text) return;
+  el.value = ''; aiGrow(el);
+  AI.msgs.push({role:'user', content:text});
+  AI.msgs.push({role:'bot', content:'', steps:[], pending:true});
+  renderAi();
+  AI.busy = true;
+  $('aiSend').disabled = true;
+
+  // 把当前稿件作为上下文带上
+  const hist = AI.msgs.filter(m=>!m.pending && (m.role==='user'||m.role==='bot'))
+    .map(m=>({role: m.role==='user'?'user':'assistant', content:m.content}));
+
+  let ctx = '';
+  if(S.doc && S.ver){
+    ctx = `\n\n【当前打开的稿件】文档 id=${S.doc.id}「${S.doc.title}」，正在看 v${S.ver.n}（版本 id=${S.ver.id}）。`;
+  }
+
+  const payload = hist.slice();
+  // 把当前稿件上下文附在最后一条用户消息上，模型才知道「这篇」指哪篇
+  if(payload.length && ctx){
+    payload[payload.length-1] = {
+      role:'user',
+      content: payload[payload.length-1].content + ctx,
+    };
+  }
+
+  try{
+    const j = await jpost('/api/agent/chat', {messages: payload});
+    const last = AI.msgs[AI.msgs.length-1];
+    last.pending = false;
+    if(!j.ok){
+      last.content = '出错了：' + (j.error || '未知错误');
+    } else {
+      last.content = j.reply || '（没有返回内容）';
+      last.steps = j.steps || [];
+      last.usage = j.usage;
+      if((j.steps||[]).some(s=>/^write_version|save_material|add_words/.test(s.tool))){
+        loadMeta();
+        if(typeof loadSnippets === 'function') loadSnippets();
+      }
+    }
+  }catch(e){
+    const last = AI.msgs[AI.msgs.length-1];
+    last.pending = false;
+    last.content = '出错了：' + e.message;
+  }finally{
+    AI.busy = false;
+    $('aiSend').disabled = false;
+    renderAi();
+  }
+}
+
+/* ═════════ 设置 ═════════ */
+let SET = {tab:'basic', data:null};
+
+async function loadSettings(){
+  const j = await api('/api/settings');
+  if(!j.ok) return;
+  SET.data = j;
+  renderSettings();
+}
+
+function setTab(t){
+  SET.tab = t;
+  document.querySelectorAll('.set-tab').forEach(b=>
+    b.classList.toggle('on', b.dataset.tab === t));
+  renderSettings();
+}
+
+function renderSettings(){
+  const D = SET.data; if(!D) return;
+  const box = $('setBody');
+
+  if(SET.tab === 'basic'){
+    const b = D.basic || {};
+    box.innerHTML = `
+      <div class="set-card">
+        <h4>基本信息</h4>
+        <div class="set-row"><label>单位名称</label><div class="ctl">
+          <input id="stOrg" value="${esc(b.org_name||'')}" placeholder="显示在左上角，留空则不显示">
+          <div class="set-hint">只影响顶栏显示，不影响任何数据。</div></div></div>
+        <div class="set-row"><label>旧稿根目录</label><div class="ctl">
+          <input id="stLegacy" value="${esc(b.legacy_root||'')}" placeholder="/path/to/旧稿文件夹">
+          <div class="set-hint">建索引后可在「旧稿」页检索。留空则不用这个功能。</div></div></div>
+        <div class="set-row"><label>技法资料目录</label><div class="ctl">
+          <input id="stSkill" value="${esc(b.skill_dir||'')}" placeholder="可选，指向一组写作技法 Markdown">
+          <div class="set-hint">填了之后写稿时会按文种带出对应技法参考。</div></div></div>
+        <div class="set-row"><label>端口</label><div class="ctl">
+          <input id="stPort" type="number" value="${b.port||7801}" min="1024" max="65535">
+          <div class="set-hint">改了要重启服务才生效。</div></div></div>
+        <div class="set-actions">
+          <button class="btn pri" onclick="saveBasic()">保存</button>
+        </div>
+      </div>
+      <div class="set-card">
+        <h4>数据位置</h4>
+        <div class="set-row"><label>数据目录</label><div class="ctl">
+          <code style="font-size:12px;color:var(--ink-2);word-break:break-all">${esc(b.data_dir||'')}</code>
+          <div class="set-hint">稿件、素材、词表、备份、Key 都在这里，与程序分开存放。</div></div></div>
+        <div class="set-row"><label>程序目录</label><div class="ctl">
+          <code style="font-size:12px;color:var(--ink-2);word-break:break-all">${esc(b.app_dir||'')}</code>
+          <div class="set-hint">想换位置就设环境变量 <code>GONGWEN_DATA_DIR</code>。</div></div></div>
+      </div>`;
+    return;
+  }
+
+  if(SET.tab === 'ai'){
+    const a = D.ai || {};
+    const models = (a.models||[]).map(m=>
+      `<option value="${m.id}" ${a.model===m.id?'selected':''}>${esc(m.name)}　${esc(m.hint||'')}</option>`).join('');
+    const thinks = (a.thinking_options||[]).map(t=>
+      `<option value="${t.id}" ${a.thinking===t.id?'selected':''}>${esc(t.name)}　${esc(t.hint||'')}</option>`).join('');
+    box.innerHTML = `
+      <div class="set-card">
+        <h4>提供商</h4>
+        <div class="set-row"><label>当前</label><div class="ctl">
+          <select id="stProvider"><option value="deepseek" selected>DeepSeek</option></select>
+          <div class="set-hint">暂时内置 DeepSeek，接口走 OpenAI 兼容格式。</div></div></div>
+        <div class="set-row"><label>API Key</label><div class="ctl">
+          <input id="stKey" type="password" placeholder="${a.configured ? '已配置 '+esc(a.key_tail||'')+'，要换就填新的' : 'sk-…'}" autocomplete="off">
+          <div class="set-hint">
+            ${a.configured
+              ? '<span class="set-badge ok">已配置 '+esc(a.key_tail||'')+'</span>'
+              : '<span class="set-badge warn">未配置</span>'}
+            　保存在本机 config.json（权限 600），不会外传。</div></div></div>
+        <div class="set-row"><label>模型</label><div class="ctl">
+          <select id="stModel">${models}</select></div></div>
+        <div class="set-row"><label>思考模式</label><div class="ctl">
+          <select id="stThink">${thinks}</select>
+          <div class="set-hint">起草长篇、梳理结构时开，改词查数据时关更快。</div></div></div>
+        <div class="set-row"><label>温度</label><div class="ctl">
+          <input id="stTemp" type="number" step="0.1" min="0" max="2" value="${a.temperature!=null?a.temperature:0.7}">
+          <div class="set-hint">越低越稳，公文一般 0.3–0.8。</div></div></div>
+        <div class="set-actions">
+          <button class="btn pri" onclick="saveAi()">保存</button>
+          <button class="btn" onclick="testAi()">测试连接</button>
+          <span id="stAiMsg" style="font-size:12px;color:var(--ink-3)"></span>
+        </div>
+      </div>
+      <div class="set-card">
+        <h4>接口地址</h4>
+        <div class="set-row"><label>Endpoint</label><div class="ctl">
+          <code style="font-size:12px;color:var(--ink-2);word-break:break-all">${esc(a.endpoint||'')}</code>
+          <div class="set-hint">要改用自建代理，在 config.json 的 ai.base_url 里填。</div></div></div>
+      </div>`;
+    return;
+  }
+
+  const b = D.about || {};
+  box.innerHTML = `
+    <div class="set-card">
+      <div class="about-hero">
+        <img src="/logo-256.png" alt="文墨">
+        <div>
+          <h2>${esc(b.name||'文墨')}</h2>
+          <div style="font-size:12.5px;color:var(--ink-3)">
+            ${esc(b.sub||'公文写作台')}　·　v${esc(b.version||'')}　·　${esc(b.license||'MIT')} 许可
+          </div>
+        </div>
+      </div>
+      <div style="font-size:13px;line-height:1.95;color:var(--ink-2)">
+        一台跑在自己机器上的公文写作台：Markdown 实时渲染、版本链与版本对比、
+        素材库与自动打标、旧稿检索、正负词审校，还能让 AI 助手代查代写。<br>
+        数据全部留在本机，不联网也能写。
+      </div>
+      <div class="about-links">
+        <a href="${esc(b.repo||'')}" target="_blank">GitHub 仓库</a>
+        <a href="${esc(b.repo||'')}/issues" target="_blank">反馈问题</a>
+        <a href="${esc(b.repo||'')}/blob/main/README.md" target="_blank">使用说明</a>
+      </div>
+    </div>
+    <div class="set-card">
+      <h4>请我喝杯咖啡</h4>
+      <div class="coffee">
+        <img src="/coffee.png" alt="赞赏码"
+          onerror="this.src='/coffee.example.png';this.style.opacity='.5'">
+        <div class="coffee-txt">
+          这个工具是免费的，也是自己工作里一点点磨出来的。<br>
+          如果它替你省了时间，扫个码请我喝杯咖啡就好。<br>
+          <span style="color:var(--ink-3);font-size:11.5px">
+            用自己的收款码替换 web/coffee.png 即可。</span>
+        </div>
+      </div>
+    </div>
+    <div class="set-card">
+      <h4>技术信息</h4>
+      <div style="font-size:12.5px;line-height:2;color:var(--ink-2)">
+        Flask + SQLite + 原生 JavaScript，单进程，无外部依赖。<br>
+        数据目录：<code>${esc((D.basic||{}).data_dir||'')}</code>
+      </div>
+    </div>`;
+}
+
+async function saveBasic(){
+  const j = await jpost('/api/settings/basic', {
+    org_name: $('stOrg').value,
+    legacy_root: $('stLegacy').value,
+    skill_dir: $('stSkill').value,
+    port: $('stPort').value,
+  });
+  if(!j.ok){ toast(j.error||'保存失败', true); return; }
+  toast('已保存');
+  loadMeta(); loadSettings();
+}
+
+async function saveAi(){
+  const key = ($('stKey').value||'').trim();
+  const body = {
+    provider: $('stProvider').value,
+    model: $('stModel').value,
+    thinking: $('stThink').value,
+    temperature: parseFloat($('stTemp').value) || 0,
+  };
+  if(key) body.key = key;
+  const j = await jpost('/api/agent/config', body);
+  if(!j.ok){ toast(j.error||'保存失败', true); return; }
+  toast('AI 设置已保存');
+  loadSettings();
+}
+
+async function testAi(){
+  const msg = $('stAiMsg');
+  msg.textContent = '测试中…';
+  const j = await jpost('/api/settings/test-ai', {});
+  if(!j.ok){ msg.innerHTML = `<span style="color:var(--red)">${esc(j.error||'失败')}</span>`; return; }
+  msg.innerHTML = `<span style="color:var(--green)">通，模型 ${esc(j.model||'')}，返回「${esc(j.reply||'')}」</span>`;
 }
 
 /* ═════════ 分类管理（词表 / 校词库共用） ═════════ */

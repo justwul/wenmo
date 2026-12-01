@@ -83,7 +83,14 @@ macOS 也可以双击 `启动写作台.command`，脚本会自己建虚拟环境
   "skill_dir": "/path/to/写作技法参考资料",
   "ai_json": "/path/to/别的应用里的 ai.json",
   "org_name": "某某市某某局",
-  "alias_ok": ["某某中心", "某某活动简称"]
+  "alias_ok": ["某某中心", "某某活动简称"],
+  "ai": {
+    "provider": "deepseek",
+    "model": "deepseek-flash",
+    "thinking": "disabled",
+    "temperature": 0.7,
+    "key": "sk-…"
+  }
 }
 ```
 
@@ -91,6 +98,7 @@ macOS 也可以双击 `启动写作台.command`，脚本会自己建虚拟环境
 - `legacy_root`：旧稿索引的根目录，留空则跳过旧稿功能
 - `skill_dir`：可选，指向一组写作技法 Markdown，`/api/technique` 会按文种返回对应篇目
 - `ai_json`：可选，复用别处已有的 DeepSeek Key 配置
+- `ai`：AI 助手配置，Key 也可以直接写这里（等同在设置页填）
 - `alias_ok`：你自己的规范简称白名单。校词库的「漏字检测」会把「某某中心」
   当成「某某某某中心」的漏字，把这些简称写进来就不会误报
 
@@ -134,6 +142,53 @@ Markdown 源码 + 实时渲染，单栏 Live Preview：光标所在行显示源�
 - 取回的正文**可以直接改**，标签也能手改：点标签就地编辑，`×` 删、`＋` 加
 - **自动打标**三层：业务词典 → jieba TF-IDF（正文 ≥240 字才启用）→ 结构标签（来源网站、年份）
 - 素材可一键带进某个稿件目录，也可从项目素材反向存成通用素材
+
+## AI 助手
+
+顶栏右上角「AI」按钮打开抽屉，用自然语言让它干活。
+
+它能调这些工具（每一个都真实读写本台数据）：
+
+| 能力 | 工具 |
+|---|---|
+| 查项目 / 文档 / 版本链 | `list_projects` `list_docs` `list_versions` |
+| 读某一版正文 | `read_version` |
+| **起草并直接存成新版本** | `write_version` |
+| 搜素材 / 读素材 / 存素材 | `search_materials` `read_material` `save_material` |
+| 联网搜索与读网页 | `web_search` `fetch_url` |
+| 看词表、加词 | `list_words` `add_words` |
+| 错字与禁用表述自查 | `check_text` |
+
+典型用法：
+
+```
+这台写作台里有哪些稿件？
+把当前这篇压到 800 字，语气再硬一点，存成新版本
+搜一下今年全民健身的政策提法，整理成三条要点存进素材库
+把「某某中心」加进校词库的「单位名称」分类
+```
+
+写稿前它会先读现状（版本链 + 最近几版正文）再动笔，写完还会用校词库自查一遍。
+写进版本或素材后会明确告诉你存在了哪里。
+
+### 配置
+
+「设置 → AI 设置」里填 API Key，内置 DeepSeek：
+
+- 模型：`deepseek-flash`（快）/ `deepseek-v4-pro`（长文与复杂推敲更好）
+- 思考模式：改词查数据时关掉更快，起草长篇时打开更稳
+- 温度：公文一般 0.3–0.8
+
+Key 存在 `<数据目录>/config.json`（权限 600），不进版本库。
+要换自建代理，在 config.json 的 `ai.base_url` 里填。
+
+## 设置
+
+「设置」页三个标签：
+
+- **基本信息**：单位名称（顶栏显示）、旧稿根目录、技法资料目录、端口
+- **AI 设置**：提供商、Key、模型、思考模式、温度，带「测试连接」
+- **关于**：版本、GitHub 与反馈入口、赞赏码
 
 ## 旧稿：只读索引
 
@@ -217,6 +272,7 @@ Markdown 源码 + 实时渲染，单栏 Live Preview：光标所在行显示源�
 server.py        Flask 路由与业务
 db.py            schema、连接、FTS5 索引
 paths.py         应用/数据目录解析
+agent.py         AI 助手：工具集与调用循环
 differ.py        句级 diff 与改动分类
 materials.py     素材切分与口径冲突检测
 tagger.py        自动打标
