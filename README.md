@@ -81,15 +81,20 @@ macOS 也可以双击 `启动写作台.command`，脚本会自己建虚拟环境
   "port": 7801,
   "legacy_root": "/path/to/你的旧稿根目录",
   "skill_dir": "/path/to/写作技法参考资料",
-  "ai_json": "/path/to/别的应用里的 ai.json"
+  "ai_json": "/path/to/别的应用里的 ai.json",
+  "org_name": "某某市某某局",
+  "alias_ok": ["某某中心", "某某赛事简称"]
 }
 ```
 
+- `org_name`：显示在顶栏的单位名，留空则不显示
 - `legacy_root`：旧稿索引的根目录，留空则跳过旧稿功能
 - `skill_dir`：可选，指向一组写作技法 Markdown，`/api/technique` 会按文种返回对应篇目
 - `ai_json`：可选，复用别处已有的 DeepSeek Key 配置
+- `alias_ok`：你自己的规范简称白名单。校词库的「漏字检测」会把「某某中心」
+  当成「某某某某中心」的漏字，把这些简称写进来就不会误报
 
-`legacy_root`、`skill_dir`、`ai_json` 留空都不影响其他功能。
+所有项留空都不影响其他功能。**这些是机器相关配置，属于数据目录，不进版本库。**
 
 ## 界面
 

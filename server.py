@@ -160,7 +160,8 @@ def api_meta():
     ).fetchone()["c"]
     n_snip = conn.execute("SELECT COUNT(*) c FROM snippet").fetchone()["c"]
     n_tag = conn.execute("SELECT COUNT(*) c FROM tag").fetchone()["c"]
-    return ok(paths=paths.describe(), types=DOC_TYPES, stats={
+    return ok(paths=paths.describe(), org=(paths.setting("org_name") or ""),
+              types=DOC_TYPES, stats={
         "projects": n_proj, "docs": n_doc, "versions": n_ver,
         "legacy": n_legacy, "conflicts": n_conf,
         "snippets": n_snip, "tags": n_tag,

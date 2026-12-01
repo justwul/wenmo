@@ -160,12 +160,12 @@ def index_all(force=False, verbose=True):
 def tokenize(text):
     """jieba 分词 + 中英混排补充。
 
-    FTS5 的 unicode61 会把「粤BA」当一个 token，中文分词后接不上，
+    FTS5 的 unicode61 会把「AB12」当一个 token，中文分词后接不上，
     所以额外把字母数字串单独再切一遍补进去。
     """
     import jieba
     parts = list(jieba.cut_for_search(text))
-    # 补抽字母数字串（粤BA / U16 / WTA250）
+    # 补抽字母数字串（U16 / WTA250 / AB12）
     for m in re.finditer(r"[A-Za-z]+[\d]*|\d+[A-Za-z]+", text):
         parts.append(m.group(0))
     return " ".join(p for p in parts if p.strip())

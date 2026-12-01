@@ -799,7 +799,7 @@ mark.wl-mark.neg{
     <span class="logo-text">文墨</span>
     <span class="logo-sub">公文写作台</span>
     <span class="logo-sep"></span>
-    <small>广州市体育局</small>
+    <small id="topOrg"></small>
   </div>
   <nav class="nav">
     <button class="nav-btn on" data-view="writer">拟写</button>
@@ -997,7 +997,7 @@ mark.wl-mark.neg{
                 title="设置 DeepSeek API Key">⚙ Key</button>
       </div>
       <div class="web-input-row">
-        <input class="web-input" id="webQ" placeholder="搜什么？如：2026广州马拉松 赛事经济"
+        <input class="web-input" id="webQ" placeholder="搜什么？如：2026 某某赛事 赛事经济"
                onkeydown="if(event.key==='Enter')doWebSearch()">
         <button class="btn pri" onclick="doWebSearch()">搜索并取正文</button>
       </div>
@@ -1787,6 +1787,15 @@ async function loadMeta(){
   const j = await api('/api/meta');
   if(!j.ok) return;
   S.meta = j;
+  // 单位名由 <数据目录>/config.json 的 org_name 提供，没配就不显示
+  const org = $('topOrg');
+  if(org){
+    const name = (j.org || '').trim();
+    org.textContent = name;
+    org.style.display = name ? '' : 'none';
+    const sep = document.querySelector('.logo-sep');
+    if(sep) sep.style.display = name ? '' : 'none';
+  }
   const s = j.stats || {};
   $('topStats').innerHTML =
     `<span class="stat-pill">项目 <b>${s.projects}</b></span>` +
@@ -1840,7 +1849,7 @@ function newProject(){
   const ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
   openModal(`<h3>新建项目</h3>
     <div class="field"><label>项目名 / 主题</label>
-      <input id="npName" placeholder="如：广州马拉松赛组委会工作会议"></div>
+      <input id="npName" placeholder="如：某某赛事组委会工作会议"></div>
     <div class="field"><label>日期</label>
       <input id="npDate" value="${ymd}" placeholder="YYYYMMDD"></div>
     <div class="field"><label>文种</label>
@@ -2358,7 +2367,7 @@ async function toggleStar(id,val){
 function newSnippet(){
   openModal(`<h3>手写一条素材</h3>
     <div class="field"><label>标题（可留空自动生成）</label>
-      <input id="nsTitle" placeholder="如：2026年广州市体育工作计划要点"></div>
+      <input id="nsTitle" placeholder="如：2026年工作总结要点"></div>
     <div class="field"><label>内容 · 一条一个事实</label>
       <textarea id="nsCon" rows="7" placeholder="直接粘贴或手写，保存后自动打标"></textarea></div>
     <div class="modal-actions">
@@ -2888,10 +2897,11 @@ function addWord(preset){
         `<option${c===preset?' selected':''}>${esc(c)}</option>`).join('')}
         <option value="其他">其他</option></select></div>
     <div class="field"><label>词（一行一个）</label>
-      <textarea id="awWords" rows="6" placeholder="习近平关于体育的重要论述
-广州市体育局"></textarea></div>
+      <textarea id="awWords" rows="6" placeholder="一行一个，例如：
+某某重要论述全称
+某某单位规范全称"></textarea></div>
     <div class="field"><label>常见错写（可选，逗号分隔）</label>
-      <input id="awVars" placeholder="如：习近平关于体育重要论述, 习近平体育论述"></div>
+      <input id="awVars" placeholder="逗号分隔，如：漏字写法, 错字写法"></div>
     <div class="field"><label>备注（可选）</label>
       <input id="awNote" placeholder="来源或说明"></div>
     <div class="modal-actions">
@@ -3305,7 +3315,7 @@ const IMPORT_SPEC = {
   "kind": "lexicon",
   "items": [
     { "category": "业务", "word": "群众体育" },
-    { "category": "赛事", "word": "广州马拉松", "note": "备注可选" }
+    { "category": "赛事", "word": "某某赛事名", "note": "备注可选" }
   ]
 }`,
     fields: 'category 分类、word 词本身、note 备注（可选）、enabled 是否启用（1/0，可选）',
