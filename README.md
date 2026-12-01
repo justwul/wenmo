@@ -69,9 +69,9 @@ python3 -m venv .venv
 
 | 系统 | 下载 | 解压后双击 |
 |---|---|---|
-| macOS（Apple 芯片） | `wenmo-1.0.0-macos-arm64.zip` | `启动文墨.command` |
-| Windows（64 位） | `wenmo-1.0.0-windows-x64.zip` | `启动文墨.bat` |
-| Linux（x86_64） | `wenmo-1.0.0-linux-x64.tar.gz` | `./启动文墨.sh` |
+| macOS（Apple 芯片） | `wenmo-1.0.1-macos-arm64.zip` | `启动文墨.command` |
+| Windows（64 位） | `wenmo-1.0.1-windows-x64.zip` | `启动文墨.bat` |
+| Linux（x86_64） | `wenmo-1.0.1-linux-x64.tar.gz` | `./启动文墨.sh` |
 
 数据就存在解压目录的 `data/` 里，整个文件夹拷到 U 盘就能带走；
 不想要了，删文件夹就是卸载，系统里什么都不留。

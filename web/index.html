@@ -589,13 +589,17 @@ button{cursor:pointer;border:none;background:none}
   max-height:150px;overflow-y:auto;
 }
 .sk-row{
-  display:flex;align-items:center;gap:7px;padding:5px 9px;cursor:pointer;
+  display:flex;align-items:center;gap:7px;padding:5px 9px;
   border-bottom:1px solid var(--line-2);transition:background var(--t);
+}
+.sk-check{
+  width:13px;height:13px;flex:0 0 auto;margin:0;
+  accent-color:var(--accent);cursor:pointer;
 }
 .sk-row:last-child{border-bottom:none}
 .sk-row:hover{background:var(--surface-2)}
 .sk-name{
-  flex:1;min-width:0;font-size:12.5px;overflow:hidden;
+  flex:1;min-width:0;font-size:12.5px;overflow:hidden;cursor:pointer;
   text-overflow:ellipsis;white-space:nowrap;
 }
 .sk-name:hover{color:var(--accent);text-decoration:underline}
@@ -4101,17 +4105,16 @@ function renderSkills(){
   const onN = SK.items.filter(i=>i.enabled).length;
 
   const row = (it)=>`
-    <label class="sk-row">
-      <input type="checkbox" ${it.enabled?'checked':''}
-        onchange="toggleSkill('${esc(it.file)}', this.checked)"
-        style="accent-color:var(--accent);width:auto;flex:0 0 auto">
+    <div class="sk-row">
+      <input type="checkbox" class="sk-check" ${it.enabled?'checked':''}
+        onchange="toggleSkill('${esc(it.file)}', this.checked)">
       <span class="sk-name" onclick="readSkill('${esc(it.file)}')"
         title="点开看内容">${esc(it.title)}</span>
       <span class="sk-size">${it.chars} 字</span>
       ${it.scope==='user'
-        ? `<button class="sk-del" title="删除" onclick="event.preventDefault();delSkill('${esc(it.file)}')">×</button>`
+        ? `<button class="sk-del" title="删除" onclick="delSkill('${esc(it.file)}')">×</button>`
         : ''}
-    </label>`;
+    </div>`;
 
   box.innerHTML = `
     <div class="sk-sec">

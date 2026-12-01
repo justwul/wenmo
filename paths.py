@@ -23,7 +23,7 @@
 import json
 import os
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 APP_NAME = "文墨"
 APP_SUB = "公文写作台"
 REPO_URL = "https://github.com/justwul/wenmo"
@@ -146,12 +146,18 @@ def user_skills():
 
 
 def skills_disabled():
-    """被停用的技法文件名集合（存在 config.json 的 skills.disabled）。"""
+    """被停用的技法文件名集合（存在 config.json 的 skills.disabled）。
+
+    只认同实际存在的文件——删掉的技法不该继续在名单里占位，
+    否则「已启用 N」会永远少一个，看着像 bug。
+    """
     cfg = setting("skills") or {}
     if not isinstance(cfg, dict):
         return set()
     v = cfg.get("disabled") or []
-    return {str(x) for x in v if str(x).strip()}
+    known = ({i["file"] for i in builtin_skills()}
+             | {i["file"] for i in user_skills()})
+    return {str(x) for x in v if str(x).strip() and str(x) in known}
 
 
 def skills_all(include_disabled=True):
