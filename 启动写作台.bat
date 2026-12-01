@@ -1,6 +1,5 @@
 @echo off
-chcp 65001 >nul
-rem æ–‡å¢¨ Â· å…¬æ–‡å†™ä½œå°ï¼ˆWindows åŒå‡»å¯åŠ¨ï¼‰
+rem ÎÄÄ« ¡¤ ¹«ÎÄÐ´×÷Ì¨£¨Windows Ë«»÷Æô¶¯£©
 cd /d "%~dp0"
 
 where python >nul 2>nul
@@ -15,8 +14,8 @@ if %errorlevel%==0 (
     goto end
 )
 
-echo æ²¡æ‰¾åˆ° Pythonã€‚å…ˆè£…ä¸€ä¸ªï¼šhttps://www.python.org/downloads/
-echo å®‰è£…æ—¶è®°å¾—å‹¾é€‰ "Add Python to PATH"ã€‚
+echo Ã»ÕÒµ½ Python¡£ÇëÏÈ°²×°£ºhttps://www.python.org/downloads/
+echo °²×°Ê±¼ÇµÃ¹´Ñ¡ "Add Python to PATH"¡£
 pause
 
 :end

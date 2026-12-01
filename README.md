@@ -76,6 +76,9 @@ Windows、macOS、Linux 都能跑。核心逻辑（Flask、SQLite、jieba、pyth
 
 选不到原生对话框时（比如 Linux 上没装 zenity），前端会退回手填路径，功能不受影响。
 
+> `启动写作台.bat` 用 GBK 编码存（中文 Windows 的 cmd 默认代码页是 936），
+> 在英文 Windows 上提示文字可能显示为乱码，但不影响启动。
+
 老格式 `.doc` / `.wps` 在 Windows 和 Linux 上需要装
 [LibreOffice](https://www.libreoffice.org/)（提供 `soffice` 命令）。
 `.docx` / `.txt` / `.md` 不依赖任何外部程序。
