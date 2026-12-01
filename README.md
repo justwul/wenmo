@@ -20,6 +20,11 @@
 Flask + SQLite + 原生 JS，单进程，端口 7801
 ```
 
+> **免费**。代码 MIT，工具本身不收费、不联网验证、不收集任何数据。
+> 里面带一个 AI 助手，那个要你自己去大模型厂商开个 API Key——
+> **API 调用费由你直接付给厂商，本工具不经手、不加价**。
+> 也可以接本地模型（Ollama 等），那样完全零成本。不填 Key 就用其它功能，照常干活。
+
 ## 它解决什么
 
 起草重要文稿时，来回几件事最耗时间：
@@ -214,7 +219,13 @@ Markdown 源码 + 实时渲染，单栏 Live Preview：光标所在行显示源�
 
 ## AI 助手
 
-顶栏右上角「AI」按钮打开抽屉，用自然语言让它干活。
+> **这台工具本身完全免费，MIT 许可，随便用、随便改、随便传。**
+> AI 功能不收取任何费用——但调用大模型产生的 API 费用由你自己承担，
+> 直接付给你选的那家（DeepSeek、Kimi、智谱等），本工具不经手、不加价、不抽成。
+> 不想花钱就用自己的本地模型（Ollama 之类，走自定义提供商），那样一分钱不花。
+> 不填 Key 也不影响其它功能——写作、素材、旧稿检索、词表校词全部离线可用。
+
+顶栏右上角「AI」按钮，左下角浮出对话面板，用自然语言让它干活。
 
 它能调这些工具（每一个都真实读写本台数据）：
 
@@ -227,6 +238,8 @@ Markdown 源码 + 实时渲染，单栏 Live Preview：光标所在行显示源�
 | 搜素材 / 读素材 / 存素材 | `search_materials` `read_material` `save_material` |
 | 联网搜索与读网页 | `web_search` `fetch_url` |
 | 看词表、加词 | `list_words` `add_words` |
+| **查公文技法库** | `read_skill` |
+| **换模型 / 换提供商** | `set_ai` |
 | 错字与禁用表述自查 | `check_text` |
 
 典型用法：
@@ -238,8 +251,11 @@ Markdown 源码 + 实时渲染，单栏 Live Preview：光标所在行显示源�
 把「某某中心」加进校词库的「单位名称」分类
 ```
 
-写稿前它会先读现状（版本链 + 最近几版正文）再动笔，写完还会用校词库自查一遍。
+写稿前它会先读现状（版本链 + 最近几版正文）再动笔，还会翻一遍技法库里对应的文种
+（怎么起标题、怎么搭骨架、哪些是常见翻车），写完用校词库自查一遍。
 写进版本或素材后会明确告诉你存在了哪里。
+
+直接说「换成智谱的 glm-4-flash」它就会自己切，切完缺 Key 会把获取地址告诉你。
 
 对话是**流式**的：先出「思考中」的三点动画，调工具时实时冒出「正在查看项目…」
 这样一条进度，拿到结果打勾再继续；正文一个字一个字往外吐，输出按 Markdown 渲染
@@ -254,24 +270,54 @@ Markdown 源码 + 实时渲染，单栏 Live Preview：光标所在行显示源�
 
 AI 写完版本、建完项目，左侧列表和版本链会**自动刷新**，不用手动刷页面。
 
-### 配置
+### 用哪家的模型
 
-「设置 → AI 设置」里填 API Key，内置 DeepSeek：
+「设置 → AI 设置」里选提供商、填 Key。都是 OpenAI 兼容接口，填一次就能用：
 
-- 模型：`deepseek-flash`（快）/ `deepseek-v4-pro`（长文与复杂推敲更好）
+| 提供商 | 接口地址 | 获取 Key |
+|---|---|---|
+| DeepSeek（默认） | `api.deepseek.com` | [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys) |
+| 月之暗面 Kimi | `api.moonshot.cn/v1` | [platform.moonshot.cn → API Keys](https://platform.moonshot.cn/console/api-keys) |
+| 智谱 GLM | `open.bigmodel.cn/api/paas/v4` | [bigmodel.cn → 用户中心 → API Keys](https://bigmodel.cn/usercenter/proj-mgmt/apikeys) |
+| 阿里通义千问 | `dashscope.aliyuncs.com/compatible-mode/v1` | [百炼控制台](https://bailian.console.aliyun.com/) |
+| 火山方舟 豆包 | `ark.cn-beijing.volces.com/api/v3` | [方舟控制台](https://console.volcengine.com/ark) |
+| 百度文心 | `qianfan.baidubce.com/v2` | [千帆控制台](https://console.bce.baidu.com/qianfan/overview) |
+| OpenAI | `api.openai.com/v1` | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) |
+
+各家都有免费额度或新用户赠金，具体以官网为准。**API 费用由你直接付给提供商，与这个工具无关。**
+
+**自定义 / 自建** 也能接：填显示名、接口地址（到 `/v1` 这一级）、模型名即可。
+本地跑的 Ollama、vLLM，单位内网的模型，各种中转站，都能塞进来。
+
+> 模型要选支持 function calling 的，否则 AI 用不了查稿件、写版本这些能力。
+> 换提供商会清掉上一家的 Key，避免拿 A 的钥匙开 B 的门。
+
+其它可调：
+
 - 思考模式：改词查数据时关掉更快，起草长篇时打开更稳
 - 温度：公文一般 0.3–0.8
 
-Key 存在 `<数据目录>/config.json`（权限 600），不进版本库。
-要换自建代理，在 config.json 的 `ai.base_url` 里填。
+Key 存在 `<数据目录>/config.json`（权限 600），不进版本库，也不随发布包分发。
+
+### 公文技法库
+
+内置 9 份公文写作方法论——文种骨架、统领句与小标题、标题弹药库、六题提问、
+定稿精修、写作文种模板、领导发言与汇报材料、批示落实与政策对接。
+
+- AI 起草前会自己查对应那几份，按里面的体例来
+- 「设置 → 公文技法库」里可以逐份停用、上传自己的、写一段写作偏好让它遵守
+- 自己的技法存在 `<数据目录>/skills/`，不进版本库
 
 ## 设置
 
-「设置」页一屏看完，左右两栏：
+「设置」页一屏看完，三栏：
 
 - **基本信息**：单位名称（顶栏显示）、旧稿根目录、技法资料目录、端口
-- **AI 设置**：提供商、Key、模型、思考模式、温度，带「测试连接」
 - **数据位置**：数据目录与程序目录的实际路径
+- **AI 设置**：提供商、Key、模型、思考模式、温度，带「测试连接」
+- **公文技法库**：内置技法启停、自己的技法、写作偏好
+- **关于**：版本、仓库链接、使用说明
+- **请我喝杯咖啡**：赞赏码
 - **关于**：版本、GitHub 与反馈入口
 - **请我喝杯咖啡**：赞赏码，图在 `web/coffee.png`
 
@@ -357,7 +403,7 @@ Key 存在 `<数据目录>/config.json`（权限 600），不进版本库。
 server.py        Flask 路由与业务
 db.py            schema、连接、FTS5 索引
 paths.py         应用/数据目录解析
-agent.py         AI 助手：工具集与调用循环
+agent.py         AI 助手：工具集、提供商表与调用循环
 differ.py        句级 diff 与改动分类
 materials.py     素材切分与口径冲突检测
 tagger.py        自动打标
@@ -366,6 +412,9 @@ catman.py        分类管理
 mdconv.py        Markdown → docx（公文格式）
 mdimport.py      公文 → Markdown
 index_legacy.py  旧稿只读索引
+run.py           跨平台启动器
+build_release.py 打免安装包：三平台各带一份便携 Python
+skills/gongwen/  内置公文技法库（9 份方法论）
 webfetch.py      网页获取
 extract.py       各类文档正文抽取
 ocr.py           图片 OCR（macOS Vision）
@@ -383,7 +432,9 @@ scripts/init_words.py  一次性导入自己的词表（读数据目录里的 se
 - 旧稿扫描只处理 `.docx/.doc/.wps/.txt/.md`，PDF 不支持（macOS 无头环境下 OCR 取不到）
 - 链接直取对纯 JS 渲染的页面无效，会退回搜索反查
 - 触屏设备不支持拖拽换分类，用点标签代替
-- 网页获取需要 DeepSeek Key，在设置里填一次即可
+- 「网页获取」要联网，调的是 DeepSeek 的搜索接口，需要填 Key；不填就用不了这一个功能
+- AI 助手要挂一家大模型，Key 自备、费用自付；不想花钱可以接本地 Ollama
+- 对话越长越贵，长稿建议分段让它改，别一次甩十万字进去
 
 ## 许可
 
