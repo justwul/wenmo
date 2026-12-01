@@ -203,7 +203,11 @@ button{cursor:pointer;border:none;background:none}
 #rail{
   width:352px;flex-shrink:0;background:var(--surface);
   border-left:1px solid var(--line);display:flex;flex-direction:column;
+  transition:width .22s cubic-bezier(.4,0,.2,1);
 }
+/* 点开某一版/某条素材时右栏展开成「列表 + 详情」两栏 */
+#rail.wide{width:min(700px,58vw)}
+.rail-cols{flex:1;display:flex;min-height:0}
 .rail-tabs{
   display:flex;padding:0 12px;border-bottom:1px solid var(--line-2);flex-shrink:0;
 }
@@ -214,8 +218,34 @@ button{cursor:pointer;border:none;background:none}
 }
 .rail-tab:hover{color:var(--ink-2)}
 .rail-tab.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:650}
-.rail-body{flex:1;overflow-y:auto;display:none}
+.rail-body{flex:1 1 auto;overflow-y:auto;display:none;min-width:0}
 .rail-body.on{display:block}
+#rail.wide .rail-body.on{flex:0 0 334px;border-right:1px solid var(--line-2)}
+.rail-detail{display:none;flex:1 1 auto;overflow-y:auto;min-width:0}
+#rail.wide .rail-detail{display:flex;flex-direction:column}
+
+/* 详情面板 */
+.detail-head{
+  display:flex;align-items:center;gap:8px;padding:9px 12px;
+  border-bottom:1px solid var(--line-2);flex-shrink:0;
+  position:sticky;top:0;background:var(--surface);z-index:2;
+}
+.detail-head b{font-size:12.5px;font-weight:650}
+.detail-head .chip{font-size:10px;padding:1px 6px}
+.detail-body{padding:10px 12px 18px;flex:1}
+.detail-text{
+  font-size:13px;line-height:1.95;color:var(--ink);
+  white-space:pre-wrap;word-break:break-word;
+  user-select:text;-webkit-user-select:text;
+}
+.detail-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.detail-empty{
+  padding:26px 16px;text-align:center;color:var(--ink-3);font-size:12px;line-height:1.8;
+}
+.mat-item{cursor:default}
+.mat-item.on{border-color:var(--accent-line);background:var(--accent-soft)}
+.mat-body{cursor:pointer}
+.mat-body:hover .mat-text{color:var(--accent)}
 .rail-toolbar{
   padding:10px 12px;display:flex;gap:6px;align-items:center;
   border-bottom:1px solid var(--line-2);position:sticky;top:0;
@@ -1195,11 +1225,14 @@ mark.wl-mark.neg{
 
     <aside id="rail">
       <div class="rail-tabs">
-        <button class="rail-tab on" data-rail="mat">素材 <span class="chip" id="matCnt" style="font-size:10px;padding:1px 6px">0</span></button>
-        <button class="rail-tab" data-rail="ver">版本 <span class="chip" id="verCnt" style="font-size:10px;padding:1px 6px">0</span></button>
+        <button class="rail-tab on" data-rail="ver">版本 <span class="chip" id="verCnt" style="font-size:10px;padding:1px 6px">0</span></button>
+        <button class="rail-tab" data-rail="mat">素材 <span class="chip" id="matCnt" style="font-size:10px;padding:1px 6px">0</span></button>
       </div>
-      <div class="rail-body on" id="rail-mat"></div>
-      <div class="rail-body" id="rail-ver"></div>
+      <div class="rail-cols">
+        <div class="rail-body on" id="rail-ver"></div>
+        <div class="rail-body" id="rail-mat"></div>
+        <div class="rail-detail" id="railDetail"></div>
+      </div>
     </aside>
   </div>
 
@@ -1457,6 +1490,7 @@ document.querySelectorAll('.rail-tab').forEach(b=>{
     b.classList.add('on');
     S.railTab = b.dataset.rail;
     $('rail-'+b.dataset.rail).classList.add('on');
+    closeDetail();          // 换标签时把详情收起来，免得上一个的还挂在右边
   };
 });
 
@@ -2229,6 +2263,7 @@ async function doNewProject(){
 async function openDoc(did){
   const j = await api('/api/docs/'+did);
   if(!j.ok) return;
+  if(typeof closeDetail === 'function') closeDetail();
   S.doc=j.doc; S.versions = j.versions || [];
   S.ver = j.versions.length? j.versions[j.versions.length-1] : null;
   $('docTitle').textContent = j.doc.title;
@@ -2399,22 +2434,88 @@ async function loadChangeChips(vid){
 }
 
 async function pickVersion(vid){
+  // 再点同一个版本 = 收起详情
+  if(S.detail && S.detail.kind==='ver' && S.detail.id===vid){
+    closeDetail(); return;
+  }
   S.ver = S.versions.find(v=>v.id===vid)||S.ver;
   renderVersions(); await loadVersionBody();
+  S.detail = {kind:'ver', id:vid};
+  $('rail').classList.add('wide');
+  renderVersions();          // 重画一次，让选中态生效
   await showDiff(vid);
+}
+
+/* 收起详情，回到单栏 */
+function closeDetail(){
+  S.detail = null;
+  $('rail').classList.remove('wide');
+  const box = $('railDetail');
+  if(box) box.innerHTML = '';
+  renderVersions();
+  if(typeof renderMaterials === 'function') renderMaterials();
+}
+
+/* 打开素材详情，正文可选中复制 */
+function openMaterial(mid){
+  if(S.detail && S.detail.kind==='mat' && S.detail.id===mid){
+    closeDetail(); return;
+  }
+  const m = (S.materials||[]).find(x=>x.id===mid);
+  if(!m){ return; }
+  S.detail = {kind:'mat', id:mid};
+  $('rail').classList.add('wide');
+  let tags = [];
+  try{ tags = JSON.parse(m.tags_json||'[]'); }catch(e){}
+  const box = $('railDetail');
+  box.innerHTML = `
+    <div class="detail-head">
+      <b>${esc(m.section||'其他')}</b>
+      <span class="chip">${m.content.length} 字</span>
+      <button class="btn sm ghost" style="margin-left:auto"
+        onclick="copyDetailText()">复制</button>
+      <button class="btn sm ghost" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="detail-body">
+      <div class="detail-text" id="detailText">${esc(m.content)}</div>
+      ${tags.length?`<div class="detail-tags">${tags.map(t=>
+        `<span class="tag-chip">${esc(t)}</span>`).join('')}</div>`:''}
+      ${m.source?`<div style="margin-top:10px;font-size:11px;color:var(--ink-3)">
+        来源：${esc(m.source)}</div>`:''}
+    </div>`;
+  renderMaterials();
+}
+
+function copyDetailText(){
+  const el = $('detailText');
+  const t = el ? el.textContent : '';
+  if(!t){ return; }
+  const done = ()=>toast('已复制正文');
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(done).catch(()=>fallbackCopy(t, done));
+  } else {
+    fallbackCopy(t, done);
+  }
+}
+function fallbackCopy(t, done){
+  const ta = document.createElement('textarea');
+  ta.value = t; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); done(); }catch(e){ toast('复制失败，手动选中吧', true); }
+  document.body.removeChild(ta);
 }
 async function showDiff(vid){
   const j = await api(`/api/versions/${vid}/changes`);
-  const box=$('rail-ver'); if(!j.ok) return;
+  const box=$('railDetail'); if(!j.ok) return;
   const idx=S.versions.findIndex(v=>v.id===vid);
   const prev = idx>0?S.versions[idx-1]:null;
-  const head=`<div style="padding:10px 12px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line-2);margin-bottom:8px">
-    <b style="font-size:12.5px">${prev?`v${prev.n} → v${S.versions[idx].n}`:`v${S.versions[idx].n}（首版）`}</b>
+  const head=`<div class="detail-head">
+    <b>${prev?`v${prev.n} → v${S.versions[idx].n}`:`v${S.versions[idx].n}（首版）`}</b>
     <span class="chip">${j.stat['合计']||0} 处</span>
-    <button class="btn sm ghost" style="margin-left:auto" onclick="renderVersions()">← 返回</button>
-  </div>`;
+    <button class="btn sm ghost" style="margin-left:auto" onclick="closeDetail()">✕</button>
+  </div><div class="detail-body">`;
   if(!j.changes.length){
-    box.innerHTML = head+`<div class="empty"><span>这一版没有文字差异</span></div>`; return;
+    box.innerHTML = head+`<div class="detail-empty">这一版没有文字差异</div></div>`; return;
   }
   box.innerHTML = head + j.changes.map(ch=>{
     let inner='';
@@ -2432,7 +2533,7 @@ async function showDiff(vid){
       <div class="diff-head"><span class="chip ${cls}" style="font-size:10px">${ch.kind}</span>
         <span>相似 ${(ch.similarity||0).toFixed(2)}</span></div>
       <div class="diff-body">${inner}</div></div>`;
-  }).join('');
+  }).join('') + '</div>';
 }
 
 async function markNote(vid){
@@ -2531,11 +2632,13 @@ function renderMaterials(){
       h += `<div class="mat-sec">${esc(sec)}</div>`;
       h += items.map(m=>{
         const warn=openMids.has(m.id);
-        return `<div class="mat-item ${warn?'warn':''}">
+        const sel = S.detail && S.detail.kind==='mat' && S.detail.id===m.id;
+        return `<div class="mat-item ${warn?'warn':''}${sel?' on':''}">
           <div class="mat-top">
             <input type="checkbox" class="mat-check" data-mid="${m.id}">
-            <div class="mat-body">
-              <div class="mat-text ${m.content.length>90?'clamp':''}" title="${esc(m.content)}">${esc(m.content)}</div>
+            <div class="mat-body" onclick="openMaterial(${m.id})"
+                 title="点开看全文，可选中复制">
+              <div class="mat-text ${m.content.length>90?'clamp':''}">${esc(m.content)}</div>
             </div>
             <div class="mat-actions">
               <button class="btn sm ghost" onclick="editMaterial(${m.id})">✎</button>
