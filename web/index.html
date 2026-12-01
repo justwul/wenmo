@@ -381,13 +381,25 @@ button{cursor:pointer;border:none;background:none}
 }
 
 /* AI 助手 */
-.ai-btn{
-  display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;
-  border-radius:16px;border:1px solid var(--accent-line);background:var(--accent-soft);
-  color:var(--accent);font-size:12.5px;font-weight:600;cursor:pointer;
-  font-family:inherit;transition:all var(--t);
+/* 左下角悬浮按钮 */
+.ai-fab{
+  position:fixed;left:20px;bottom:20px;z-index:104;
+  display:inline-flex;align-items:center;gap:7px;
+  height:42px;padding:0 16px 0 13px;
+  border-radius:21px;border:1px solid var(--accent-line);
+  background:var(--accent);color:#fff;
+  font-size:13px;font-weight:650;letter-spacing:.3px;cursor:pointer;
+  font-family:inherit;box-shadow:0 6px 20px rgba(180,83,58,.28);
+  transition:transform .18s cubic-bezier(.4,0,.2,1),box-shadow .18s,opacity .18s;
 }
-.ai-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.ai-fab:hover{transform:translateY(-2px);box-shadow:0 9px 26px rgba(180,83,58,.34)}
+.ai-fab:active{transform:translateY(0) scale(.97)}
+.ai-fab-dot{
+  width:7px;height:7px;border-radius:50%;background:#fff;
+  box-shadow:0 0 0 3px rgba(255,255,255,.28);
+}
+/* 面板开着时把按钮收起来，免得盖住输入框 */
+.ai-fab.hide{opacity:0;pointer-events:none;transform:translateY(10px)}
 .ai-dot{
   width:6px;height:6px;border-radius:50%;background:var(--accent);
   box-shadow:0 0 0 3px rgba(180,83,58,.16);
@@ -395,12 +407,13 @@ button{cursor:pointer;border:none;background:none}
 .ai-btn:hover .ai-dot{background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.25)}
 
 .ai-panel{
-  position:fixed;left:18px;bottom:18px;z-index:105;
-  width:min(480px,calc(100vw - 36px));height:min(640px,calc(100vh - 90px));
+  position:fixed;left:20px;bottom:20px;z-index:105;
+  width:min(480px,calc(100vw - 40px));height:min(640px,calc(100vh - 96px));
   background:var(--surface);border:1px solid var(--line);border-radius:14px;
   box-shadow:0 14px 44px rgba(43,38,32,.18);
   display:flex;flex-direction:column;overflow:hidden;
-  transform:translateY(14px) scale(.985);opacity:0;pointer-events:none;
+  transform:translateY(16px) scale(.98);opacity:0;pointer-events:none;
+  transform-origin:left bottom;
   transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .18s;
 }
 .ai-panel.on{transform:none;opacity:1;pointer-events:auto}
@@ -1107,9 +1120,6 @@ mark.wl-mark.neg{
     <button class="nav-btn" data-view="settings">设置</button>
   </nav>
   <div class="top-right" id="topStats"></div>
-  <button class="ai-btn" id="aiBtn" onclick="toggleAi()" title="AI 助手">
-    <span class="ai-dot"></span>AI
-  </button>
   <button class="icon-btn" id="themeBtn" title="切换日/夜">◐</button>
 </div>
 
@@ -1296,6 +1306,11 @@ mark.wl-mark.neg{
 </div>
 
 <!-- AI 助手抽屉 -->
+<button class="ai-fab" id="aiBtn" onclick="toggleAi()" title="AI 助手">
+  <span class="ai-fab-dot"></span>
+  <span class="ai-fab-txt">AI</span>
+</button>
+
 <div class="ai-panel" id="aiPanel">
   <div class="ai-head">
     <h3>AI 助手</h3>
@@ -3535,6 +3550,9 @@ let AI = { msgs: [], busy: false, open: false, thinking: false, chatId: null, ti
 function toggleAi(){
   AI.open = !AI.open;
   $('aiPanel').classList.toggle('on', AI.open);
+  // 面板盖在按钮的位置上，开着的时候把按钮收起来
+  const fab = $('aiBtn');
+  if(fab) fab.classList.toggle('hide', AI.open);
   if(AI.open){
     if(!AI.msgs.length) renderAi();
     refreshThink();
