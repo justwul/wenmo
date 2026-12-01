@@ -2087,13 +2087,13 @@ if __name__ == "__main__":
     # 词表完全由你维护：删就是删，改就是改，程序启动不会再往里补任何词
     port = paths.port()
     info = paths.describe()
-    print(f"公文写作台 · 数据目录 {info['data_dir']}")
+    print(f"文墨 · 公文写作台    数据目录 {info['data_dir']}")
     if info["legacy_root"]:
         print(f"           旧稿索引 {info['legacy_root']}")
     else:
         print("           旧稿索引未配置（在 config.json 里填 legacy_root 后启用）")
     if fresh:
-        print("           新建了空数据库。要导入示例词表："
-              "./.venv/bin/python scripts/init_words.py")
+        print("           新建了空数据库。词表在「词表」「校词库」页面里自己建，"
+              "也可以把备份放进 seed/words.json 再跑 scripts/init_words.py")
     print(f"           http://127.0.0.1:{port}")
     app.run(host="127.0.0.1", port=port, debug=False, threaded=True)
