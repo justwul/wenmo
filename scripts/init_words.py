@@ -5,12 +5,18 @@
     ./.venv/bin/python scripts/init_words.py            # 只往空表里填
     ./.venv/bin/python scripts/init_words.py --force    # 清空后重建（危险）
 
-词表从哪来（按优先级）：
+词表从哪来：`<数据目录>/seed/words.json`。
 
-1. `<数据目录>/seed/words.json` —— 你自己的词表，放这里就不会进版本库
-2. 包内的 `seed/words.example.json` —— 只有公开政治术语与通用赛事名
+代码包里**不含任何词条**——词表完全属于你的数据，不随应用分发。
+最省事的做法：在「校词库」页面点「导出备份」，把下载到的 JSON
+改名成 words.json 放进上面那个目录，再跑这个脚本。
 
-格式就是导出备份的那个 JSON（「导出备份」按钮下载的文件可以直接改名丢进去）。
+格式（与导出备份一致）：
+
+    {"items": [
+      {"text": "某个词", "kind": "pos", "category": "业务",
+       "variants": ["常见错写"], "note": "", "enabled": 1}
+    ]}
 """
 import json
 import os
@@ -24,24 +30,21 @@ import paths   # noqa: E402
 from tagger import LEXICON   # noqa: E402
 
 USER_SEED = os.path.join(paths.SEED_DIR, "words.json")
-EXAMPLE_SEED = os.path.join(BASE, "seed", "words.example.json")
 
 
 def load_words():
     """读词表；返回 (items, 来源说明)。"""
-    for path, label in ((USER_SEED, "你的词表"),
-                        (EXAMPLE_SEED, "示例词表")):
-        if not os.path.isfile(path):
-            continue
-        try:
-            with open(path, encoding="utf-8") as f:
-                data = json.load(f)
-        except (OSError, ValueError) as exc:
-            print(f"读不了 {path}：{exc}")
-            continue
-        items = data.get("items") if isinstance(data, dict) else data
-        if isinstance(items, list) and items:
-            return items, f"{label}（{path}）"
+    if not os.path.isfile(USER_SEED):
+        return [], ""
+    try:
+        with open(USER_SEED, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as exc:
+        print(f"读不了 {USER_SEED}：{exc}")
+        return [], ""
+    items = data.get("items") if isinstance(data, dict) else data
+    if isinstance(items, list) and items:
+        return items, USER_SEED
     return [], ""
 
 
@@ -58,9 +61,10 @@ def main(force=False):
 
     words, source = load_words()
     if not words:
-        print("没找到可用词表。把你的词表 JSON 放到：")
+        print("没找到词表。把你的词表 JSON 放到：")
         print(f"  {USER_SEED}")
-        print("或者照 seed/words.example.json 的格式准备一份。")
+        print("（在「校词库」页面点「导出备份」，下载到的文件改名成")
+        print("  words.json 就是现成的格式）")
         return
     print(f"词表来源：{source}")
 

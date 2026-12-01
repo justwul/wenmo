@@ -472,6 +472,22 @@ button{cursor:pointer;border:none;background:none}
   border-color:var(--accent);color:var(--accent);background:var(--accent-soft);
 }
 .cat-hint{font-size:11.5px;color:var(--ink-3);margin-bottom:10px}
+/* 导入说明 */
+.imp-guide{font-size:12.5px;line-height:1.85;color:var(--ink-2)}
+.imp-guide b{color:var(--ink);font-weight:600}
+.imp-guide ol,.imp-guide ul{margin:6px 0 12px 18px;padding:0}
+.imp-guide li{margin-bottom:4px}
+.imp-sample{
+  margin:8px 0 12px;padding:10px 12px;border-radius:8px;
+  background:var(--surface-2);border:1px solid var(--line-2);
+  font-family:ui-monospace,Menlo,monospace;font-size:11px;line-height:1.7;
+  color:var(--ink-2);white-space:pre;overflow-x:auto;
+}
+.imp-tip{
+  font-size:11.5px;color:var(--ink-3);background:var(--surface-2);
+  border-left:2px solid var(--accent-line);padding:7px 10px;
+  border-radius:0 6px 6px 0;margin-bottom:14px;
+}
 /* 拖拽改分类 */
 .tag-chip[draggable="true"]{cursor:grab}
 .tag-chip.dragging{opacity:.4;cursor:grabbing}
@@ -543,6 +559,11 @@ button{cursor:pointer;border:none;background:none}
   border-color:var(--accent-line);background:var(--surface);
 }
 .field textarea{resize:vertical;line-height:1.7}
+/* 单选/复选不能被 .field input 的 width:100% 撑开 */
+.field input[type="radio"],
+.field input[type="checkbox"]{
+  width:auto;flex:0 0 auto;margin:0;padding:0;
+}
 .modal-actions{
   display:flex;gap:8px;justify-content:flex-end;margin-top:18px;
   padding-top:14px;border-top:1px solid var(--line-2);
@@ -942,6 +963,7 @@ mark.wl-mark.neg{
                onkeydown="if(event.key==='Enter')legacySearch()">
         <button class="btn" onclick="legacySearch()">搜索</button>
         <button class="btn ghost" onclick="loadLegacyProjects()">看项目目录</button>
+        <button class="btn pri" onclick="openFolderImport()">导入文件夹</button>
       </div>
       <div class="lib-grid" id="legacyGrid" style="grid-template-columns:1fr"></div>
     </div>
@@ -2916,16 +2938,7 @@ function pickJSON(cb){
   inp.click();
 }
 function exportWordlib(){ window.location = '/api/wordlist/export'; }
-function importWordlib(mode){
-  if(mode==='replace' && !confirm('还原会用备份文件覆盖整个正负词库，现有词条全部删除。\n\n确定继续？')) return;
-  pickJSON(async (data, name)=>{
-    data.mode = mode;
-    const j = await jpost('/api/wordlist/import', data);
-    if(!j.ok){ toast(j.error || '导入失败', true); return; }
-    toast(`${mode==='replace'?'还原':'导入'}完成：新增 ${j.added}，更新 ${j.updated}，现共 ${j.total} 条`);
-    loadWordlib();
-  });
-}
+function importWordlib(mode){ importGuide('word', mode); }
 
 async function testWords(){
   const text = $('wlTest').value.trim();
@@ -3265,17 +3278,82 @@ async function doCatDel(scope, name){
   await reloadScope(scope);
 }
 
-function exportLex(){ window.location = '/api/lexicon/export'; }
-function importLex(mode){
-  if(mode==='replace' && !confirm('还原会用备份文件覆盖整张打标词表，现有词条全部删除。\n\n确定继续？')) return;
-  pickJSON(async (data, name)=>{
+/* ═════════ 导入：先讲清楚认什么文件，再让人选 ═════════ */
+const IMPORT_SPEC = {
+  lex: {
+    name: '打标词表',
+    api: '/api/lexicon/import',
+    reload: ()=>loadLexicon(),
+    sample: `{
+  "kind": "lexicon",
+  "items": [
+    { "category": "业务", "word": "群众体育" },
+    { "category": "赛事", "word": "广州马拉松", "note": "备注可选" }
+  ]
+}`,
+    fields: 'category 分类、word 词本身、note 备注（可选）、enabled 是否启用（1/0，可选）',
+  },
+  word: {
+    name: '正负词库',
+    api: '/api/wordlist/import',
+    reload: ()=>loadWordlib(),
+    sample: `{
+  "kind": "wordlist",
+  "items": [
+    { "text": "某个正确写法", "kind": "pos", "category": "政治术语",
+      "variants": ["常见错写1", "常见错写2"], "note": "" },
+    { "text": "某条禁用表述", "kind": "neg", "category": "禁用表述" }
+  ]
+}`,
+    fields: 'text 词、kind（pos 正词 / neg 负词）、category 分类、variants 错写数组、note 备注、enabled 是否启用',
+  },
+};
+
+function importGuide(scope, mode){
+  const spec = IMPORT_SPEC[scope];
+  const replace = mode === 'replace';
+  openModal(`<h3>${replace ? '还原' : '导入'}${spec.name}</h3>
+    <div class="imp-guide">
+      <b>认什么文件</b>
+      <p style="margin:6px 0 0">本页面右上角「导出备份」下载的 JSON，或按下面格式自己写的文件。
+      只认 <b>.json</b>，不认 Excel / Word / txt。</p>
+      <pre class="imp-sample">${esc(spec.sample)}</pre>
+      <div class="imp-tip">字段：${esc(spec.fields)}。缺省字段会取默认值，多余的字段忽略。</div>
+
+      <b>${replace ? '还原的后果' : '导入怎么合并'}</b>
+      ${replace
+        ? `<div class="imp-tip" style="border-color:var(--red);color:var(--red)">
+             还原会<b>先清空整张${spec.name}</b>，再用文件内容重建。现在库里的词条会全部消失。</div>`
+        : `<ul>
+             <li>文件里有的词：<b>更新</b>它的分类、变体、备注、启用状态</li>
+             <li>文件里没有的、库里已有的词：<b>原样保留</b></li>
+             <li>不算冲突：同名词以文件为准</li>
+           </ul>`}
+
+      <div class="imp-tip">想先备份当前内容，点「导出备份」存一份即可；那份文件也能再导回来。</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn ${replace?'':'pri'}"
+        onclick="pickImportFile('${scope}','${mode}')">
+        选择文件${replace?'并还原':'并导入'}…</button>
+    </div>`);
+}
+
+function pickImportFile(scope, mode){
+  const spec = IMPORT_SPEC[scope];
+  pickJSON(async (data)=>{
     data.mode = mode;
-    const j = await jpost('/api/lexicon/import', data);
+    const j = await jpost(spec.api, data);
     if(!j.ok){ toast(j.error || '导入失败', true); return; }
+    closeModal();
     toast(`${mode==='replace'?'还原':'导入'}完成：新增 ${j.added}，更新 ${j.updated}，现共 ${j.total} 条`);
-    loadLexicon();
+    await spec.reload();
   });
 }
+
+function exportLex(){ window.location = '/api/lexicon/export'; }
+function importLex(mode){ importGuide('lex', mode); }
 async function testLexicon(){
   const text = $('lexTest').value.trim();
   if(!text){ toast('先输一段文字',true); return; }
@@ -3288,6 +3366,144 @@ async function testLexicon(){
 }
 
 /* ═════════ 旧稿 ═════════ */
+/* ═════════ 旧稿：整个文件夹导入成一个项目 ═════════ */
+window._folderImp = null;
+
+function openFolderImport(){
+  window._folderImp = {path:'', files:[], checked:{}, mode:'versions', toMd:true};
+  openModal(`<h3>导入文件夹 · 一个文件夹 = 一个项目</h3>
+    <div class="imp-guide" style="margin-bottom:12px">
+      选一个文件夹，里面的文档会建成一个项目。原文件不动，只复制正文进来。
+    </div>
+    <div class="field"><label>文件夹路径</label>
+      <div style="display:flex;gap:6px">
+        <input id="fiPath" placeholder="/path/to/某个项目文件夹"
+          onkeydown="if(event.key==='Enter')scanFolder()">
+        <button class="btn sm" onclick="pickFolder()">选择…</button>
+      </div>
+      <div style="font-size:11px;color:var(--ink-3);margin-top:5px">
+        支持 docx / doc / wps / txt / md / rtf，子文件夹一并扫描。</div>
+    </div>
+    <div id="fiBody"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" id="fiGo" onclick="doImportFolder()" disabled>导入</button>
+    </div>`);
+  setTimeout(()=>{ const el=$('fiPath'); el && el.focus(); }, 60);
+}
+
+async function pickFolder(){
+  toast('正在打开选择框…');
+  const j = await jpost('/api/pick/folder', {prompt:'选择要导入的旧稿文件夹'});
+  if(!j.ok){ toast(j.error||'没选到文件夹', true); return; }
+  $('fiPath').value = j.path;
+  await scanFolder();
+}
+
+async function scanFolder(){
+  const path = ($('fiPath').value||'').trim();
+  if(!path){ toast('先填或选一个文件夹', true); return; }
+  $('fiBody').innerHTML = `<div class="empty" style="padding:20px 0">
+    <span class="spin"></span><b style="margin-top:8px">正在扫描…</b></div>`;
+  const j = await jpost('/api/legacy/scan-folder', {path});
+  if(!j.ok){
+    $('fiBody').innerHTML = `<div style="font-size:12px;color:var(--red);padding:6px 0">
+      ${esc(j.error||'扫描失败')}</div>`;
+    $('fiGo').disabled = true; return;
+  }
+  window._folderImp = {
+    path:j.path, name:j.name, files:j.files, ignored:j.ignored,
+    checked:Object.fromEntries(j.files.map(f=>[f.rel, true])),
+    mode:'versions', toMd:true,
+  };
+  renderFolderImp();
+}
+
+function renderFolderImp(){
+  const F = window._folderImp; if(!F) return;
+  const n = F.files.filter(f=>F.checked[f.rel]).length;
+  const rows = F.files.map(f=>{
+    const on = F.checked[f.rel];
+    return `<label style="display:flex;gap:8px;align-items:center;padding:6px 8px;
+        border-radius:6px;margin-bottom:3px;cursor:pointer;
+        background:${on?'var(--surface-2)':'transparent'};opacity:${on?1:.45}">
+      <input type="checkbox" ${on?'checked':''}
+        onchange="folderCheck(this, '${esc(f.rel)}')"
+        style="accent-color:var(--accent);flex-shrink:0">
+      <span class="chip" style="font-size:10px;flex-shrink:0">${esc(f.ext)}</span>
+      <span style="font-size:12px;flex:1;min-width:0;overflow:hidden;
+        text-overflow:ellipsis;white-space:nowrap" title="${esc(f.rel)}">${esc(f.rel)}</span>
+      <span style="font-size:10.5px;color:var(--ink-3);flex-shrink:0">${esc(f.mtime)}</span>
+    </label>`;
+  }).join('');
+
+  $('fiBody').innerHTML = `
+    <div style="font-size:12px;color:var(--ink-3);margin:2px 0 10px">
+      项目名：<b style="color:var(--ink)">${esc(F.name)}</b>
+      　选中 ${n} / ${F.files.length} 个文件${F.ignored?`　忽略 ${F.ignored} 个非文档`:''}
+    </div>
+    <div style="max-height:230px;overflow-y:auto;border:1px solid var(--line-2);
+      border-radius:8px;padding:6px;margin-bottom:14px">${rows ||
+      '<div style="font-size:12px;color:var(--ink-3);padding:10px">这个文件夹里没有可导入的文档</div>'}</div>
+    <div class="field"><label>导入方式</label>
+      <label style="display:flex;gap:7px;align-items:flex-start;margin-bottom:7px;cursor:pointer">
+        <input type="radio" name="fiMode" value="versions" ${F.mode==='versions'?'checked':''}
+          onchange="folderMode('versions')" style="accent-color:var(--accent);margin-top:3px;width:auto;flex:0 0 auto">
+        <span style="font-size:12.5px;line-height:1.6">
+          <b>全部作为同一篇稿的版本</b><br>
+          <span style="color:var(--ink-3);font-size:11.5px">
+            按修改时间排成 v1…v${n}，一个文档、一条版本链</span></span>
+      </label>
+      <label style="display:flex;gap:7px;align-items:flex-start;cursor:pointer">
+        <input type="radio" name="fiMode" value="docs" ${F.mode==='docs'?'checked':''}
+          onchange="folderMode('docs')" style="accent-color:var(--accent);margin-top:3px;width:auto;flex:0 0 auto">
+        <span style="font-size:12.5px;line-height:1.6">
+          <b>每个文件单独一个文档</b><br>
+          <span style="color:var(--ink-3);font-size:11.5px">
+            文件夹里有多个不同文种时用这个</span></span>
+      </label>
+    </div>
+    <label style="display:flex;gap:7px;align-items:center;cursor:pointer;font-size:12.5px">
+      <input type="checkbox" ${F.toMd?'checked':''} onchange="folderToMd(this.checked)"
+        style="accent-color:var(--accent);width:auto;flex:0 0 auto">
+      <span>公文层级（一、／（一）／1.）转成 Markdown 标题</span>
+    </label>`;
+  $('fiGo').disabled = n === 0;
+  window._folderImp.n = n;
+}
+
+function folderCheck(el, rel){
+  const F = window._folderImp; if(!F) return;
+  F.checked[rel] = el.checked;
+  renderFolderImp();
+}
+function folderMode(m){ if(window._folderImp) window._folderImp.mode = m; }
+function folderToMd(v){ if(window._folderImp) window._folderImp.toMd = v; }
+
+async function doImportFolder(){
+  const F = window._folderImp;
+  if(!F) return;
+  const files = F.files.filter(f=>F.checked[f.rel]).map(f=>f.rel);
+  if(!files.length){ toast('一个文件都没选', true); return; }
+  $('fiGo').disabled = true;
+  $('fiGo').textContent = '导入中…';
+  const j = await jpost('/api/legacy/import-folder', {
+    path: F.path, mode: F.mode, to_md: F.toMd, files,
+    project_name: F.name,
+  });
+  if(!j.ok){
+    toast(j.error||'导入失败', true);
+    $('fiGo').disabled = false; $('fiGo').textContent = '导入';
+    return;
+  }
+  closeModal();
+  const tail = j.failed && j.failed.length
+    ? `，${j.failed.length} 个没抽到正文` : '';
+  toast(`已建项目「${j.project_name}」：${j.docs} 个文档 / ${j.versions} 个版本${tail}`);
+  loadMeta();
+  loadProjects && loadProjects();
+}
+
 async function legacySearch(){
   const q=$('legacyQ').value.trim();
   if(!q){ loadLegacyProjects(); return; }

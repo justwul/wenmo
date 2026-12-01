@@ -7,6 +7,8 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
+import sys
 import time
 from urllib.parse import quote
 
@@ -803,6 +805,170 @@ def api_legacy_file():
     text, method = extract.extract_text(path)
     return ok(text=text, method=method,
               filename=os.path.basename(path))
+
+
+# ============ 旧稿：整文件夹导入 = 一个项目 ============
+TEXT_EXT = {".docx", ".doc", ".wps", ".txt", ".md", ".markdown", ".rtf"}
+SKIP_DIRS = {"备份", "__MACOSX", "node_modules", ".git", ".venv"}
+
+
+@app.route("/api/pick/folder", methods=["POST"])
+def api_pick_folder():
+    """macOS 弹原生目录选择框。非 macOS 返回错误，前端改用输入框。"""
+    if sys.platform != "darwin":
+        return err("当前系统不支持原生选择框，直接填路径", 501)
+    d = request.get_json(silent=True) or {}
+    prompt = d.get("prompt") or "选择要导入的文件夹"
+    try:
+        r = subprocess.run(
+            ["osascript", "-e",
+             f'POSIX path of (choose folder with prompt "{prompt}")'],
+            capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        return err("选择超时")
+    if r.returncode != 0:
+        return err("已取消", 499)
+    path = (r.stdout or "").strip().rstrip("/")
+    if not path:
+        return err("没有选到文件夹")
+    return ok(path=path)
+
+
+def _scan_folder(path):
+    """扫一个目录，返回可导入的文件（按修改时间升序）。"""
+    files, skipped_dirs, ignored = [], 0, 0
+    for root, dirs, names in os.walk(path):
+        dirs[:] = [x for x in dirs
+                   if not x.startswith(".") and x not in SKIP_DIRS]
+        if root != path and os.path.abspath(root) == os.path.abspath(path):
+            continue
+        for fn in names:
+            if (fn.startswith(".") or fn.startswith("._")
+                    or fn == ".DS_Store" or ".sync-conflict" in fn
+                    or fn.endswith("~")):
+                ignored += 1
+                continue
+            ap = os.path.join(root, fn)
+            if not os.path.isfile(ap):
+                continue
+            ext = os.path.splitext(fn)[1].lower()
+            if ext not in TEXT_EXT:
+                ignored += 1
+                continue
+            try:
+                st = os.stat(ap)
+            except OSError:
+                continue
+            files.append({
+                "abs_path": ap,
+                "name": fn,
+                "rel": os.path.relpath(ap, path),
+                "ext": ext.lstrip("."),
+                "size": st.st_size,
+                "mtime": time.strftime("%Y-%m-%d %H:%M", time.localtime(st.st_mtime)),
+                "_ts": st.st_mtime,
+            })
+    files.sort(key=lambda f: (f["_ts"], f["rel"]))
+    for f in files:
+        f.pop("_ts", None)
+    return files, ignored
+
+
+@app.route("/api/legacy/scan-folder", methods=["POST"])
+def api_legacy_scan_folder():
+    """预览：这个文件夹里有什么、能导进来几个。"""
+    d = request.get_json(force=True) or {}
+    path = os.path.abspath(os.path.expanduser((d.get("path") or "").strip()))
+    if not path or not os.path.isdir(path):
+        return err("路径不存在或不是文件夹")
+    files, ignored = _scan_folder(path)
+    return ok(path=path, name=os.path.basename(path) or path,
+              files=files, total=len(files), ignored=ignored)
+
+
+@app.route("/api/legacy/import-folder", methods=["POST"])
+def api_legacy_import_folder():
+    """一个文件夹 = 一个项目。
+
+    mode:
+      versions —— 文件夹里的文件按修改时间排成同一篇稿的 v1..vN（默认）
+      docs     —— 每个文件单独成一个文档，各为 v1
+    """
+    d = request.get_json(force=True) or {}
+    path = os.path.abspath(os.path.expanduser((d.get("path") or "").strip()))
+    if not path or not os.path.isdir(path):
+        return err("路径不存在或不是文件夹")
+    mode = d.get("mode") or "versions"
+    if mode not in ("versions", "docs"):
+        return err("mode 只能是 versions 或 docs")
+    to_md = bool(d.get("to_md", True))
+    prefer = [x for x in (d.get("files") or []) if x]
+    proj_name = (d.get("project_name") or "").strip() \
+        or os.path.basename(path) or "导入项目"
+
+    files, _ = _scan_folder(path)
+    if prefer:
+        wanted = set(prefer)
+        files = [f for f in files if f["rel"] in wanted or f["abs_path"] in wanted]
+    if not files:
+        return err("这个文件夹里没有可导入的文档")
+
+    conn = db.get_conn()
+    pid = conn.execute(
+        "INSERT INTO project (name, source, origin_path) VALUES (?,?,?)",
+        (proj_name, "legacy-folder", path)).lastrowid
+
+    made_docs, made_vers, failed = 0, 0, []
+    conv = {}
+
+    def _make_doc(title):
+        return conn.execute(
+            "INSERT INTO doc (project_id, title, doc_type, is_main) VALUES (?,?,?,?)",
+            (pid, title, d.get("doc_type") or "",
+             1 if made_docs == 0 else 0)).lastrowid
+
+    # 版本链模式下全部进同一个文档；文档模式下每个文件各一份
+    single_doc = _make_doc((d.get("doc_title") or proj_name)) \
+        if mode == "versions" else None
+    if single_doc:
+        made_docs = 1
+
+    seq = 0
+    for f in files:
+        text, _ = extract.extract_text(f["abs_path"])
+        if not text or not text.strip():
+            failed.append(f["rel"])
+            continue
+        fmt = "text"
+        if to_md:
+            text, cstat = mdimport.to_markdown(text)
+            fmt = "md"
+            for k, v in cstat.items():
+                conv[k] = conv.get(k, 0) + v
+        chars = len(mdconv.strip_md(text)) if fmt == "md" else len(text)
+
+        if single_doc:
+            did, vnum = single_doc, seq + 1
+        else:
+            did, vnum = _make_doc(os.path.splitext(f["name"])[0]), 1
+            made_docs += 1
+        seq += 1
+        conn.execute(
+            """INSERT INTO version (doc_id, n, body, source, char_count,
+                                    origin_file, fmt)
+               VALUES (?,?,?,'import',?,?,?)""",
+            (did, vnum, text, chars, f["rel"], fmt))
+        vid = conn.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
+        reindex_version_fts(vid, text)
+        made_vers += 1
+
+    if made_vers and mode == "versions":
+        rebuild_doc_changes(conn, single_doc)
+    conn.commit()
+    if not made_vers:
+        return err("这些文件都没抽到正文，原格式可能不受支持")
+    return ok(project_id=pid, project_name=proj_name, mode=mode,
+              docs=made_docs, versions=made_vers, failed=failed, convert=conv)
 
 
 @app.route("/api/legacy/adopt", methods=["POST"])
