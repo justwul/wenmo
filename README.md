@@ -1,7 +1,20 @@
-# 公文写作台
+<p align="center">
+  <img src="assets/logo-256.png" width="112" alt="文墨">
+</p>
 
-给机关文稿起草工作用的一台本地写作台：素材库、版本链、旧稿检索、审校词库，
-数据全部留在自己机器上，不联网也能写。
+<h1 align="center">文墨 · 公文写作台</h1>
+
+<p align="center">
+  给机关文稿起草用的一台本地写作台<br>
+  素材库 · 版本链 · 旧稿检索 · 审校词库<br>
+  数据全部留在自己机器上，不联网也能写
+</p>
+
+<p align="center">
+  <img alt="license" src="https://img.shields.io/badge/license-MIT-b4491f">
+  <img alt="python" src="https://img.shields.io/badge/python-3.9%2B-b4491f">
+  <img alt="flask" src="https://img.shields.io/badge/flask-3.x-b4491f">
+</p>
 
 ```
 Flask + SQLite + 原生 JS，单进程，端口 7801
@@ -21,8 +34,8 @@ Flask + SQLite + 原生 JS，单进程，端口 7801
 ## 快速开始
 
 ```bash
-git clone <this-repo> gongwen-station
-cd gongwen-station
+git clone https://github.com/justwul/wenmo.git
+cd wenmo
 python3 -m venv .venv
 ./.venv/bin/pip install -r requirements.txt
 ./.venv/bin/python server.py
@@ -217,7 +230,7 @@ scripts/init_words.py  一次性导入自己的词表（读数据目录里的 se
 
 ## 已知限制
 
-- 单机单用户，没有登录与权限体系
+- 单机单用户，没有登录与权限体系（要多人用就自己套一层反代加认证）
 - 旧稿扫描只处理 `.docx/.doc/.wps/.txt/.md`，PDF 不支持（macOS 无头环境下 OCR 取不到）
 - 链接直取对纯 JS 渲染的页面无效，会退回搜索反查
 - 触屏设备不支持拖拽换分类，用点标签代替
