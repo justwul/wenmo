@@ -66,6 +66,17 @@ def pick_port(preferred):
     raise SystemExit(f"{preferred} 往后 40 个端口都占着，先腾一个出来")
 
 
+def bundle_root(args):
+    """便携包模式：--bundle <根目录>，里面有 python/ 和 app/libs/。"""
+    if "--bundle" not in args:
+        return None
+    i = args.index("--bundle")
+    if i + 1 >= len(args):
+        return None
+    root = os.path.abspath(args[i + 1])
+    return root if os.path.isdir(root) else None
+
+
 def main():
     args = sys.argv[1:]
     no_browser = "--no-browser" in args
@@ -75,7 +86,17 @@ def main():
         if i + 1 < len(args):
             port_arg = args[i + 1]
 
-    py = ensure_venv()
+    root = bundle_root(args)
+    if root:
+        # 便携包：解释器就在包里，依赖在 app/libs，不动系统也不建 venv。
+        # 数据也放在包旁边，这样整个文件夹拷到 U 盘就能带走。
+        os.environ.setdefault("GONGWEN_DATA_DIR", os.path.join(root, "data"))
+        libs = os.path.join(BASE, "libs")
+        if os.path.isdir(libs) and libs not in sys.path:
+            sys.path.insert(0, libs)
+        py = sys.executable
+    else:
+        py = ensure_venv()
 
     # 数据目录与端口交给 paths.py 决定，这里只做端口占用兜底
     sys.path.insert(0, BASE)
@@ -101,6 +122,11 @@ def main():
     print()
 
     env = dict(os.environ, PORT=str(port))
+    if root:
+        # 子进程不继承 sys.path，依赖目录得靠 PYTHONPATH 传下去
+        libs = os.path.join(BASE, "libs")
+        old_pp = env.get("PYTHONPATH") or ""
+        env["PYTHONPATH"] = libs + (os.pathsep + old_pp if old_pp else "")
     proc = subprocess.Popen([py, os.path.join(BASE, "server.py")], env=env)
 
     if not no_browser:

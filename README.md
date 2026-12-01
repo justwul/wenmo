@@ -62,6 +62,35 @@ python3 -m venv .venv
 ./.venv/bin/python scripts/init_words.py
 ```
 
+## 免安装包（推荐给不折腾环境的同事）
+
+嫌装 Python 麻烦，直接用打包好的免安装版：解压、双击、完事。
+里面自带 Python 运行时和全部依赖，**目标机器不需要装任何东西**。
+
+| 系统 | 下载 | 解压后双击 |
+|---|---|---|
+| macOS（Apple 芯片） | `wenmo-1.0.0-macos-arm64.zip` | `启动文墨.command` |
+| Windows（64 位） | `wenmo-1.0.0-windows-x64.zip` | `启动文墨.bat` |
+| Linux（x86_64） | `wenmo-1.0.0-linux-x64.tar.gz` | `./启动文墨.sh` |
+
+数据就存在解压目录的 `data/` 里，整个文件夹拷到 U 盘就能带走；
+不想要了，删文件夹就是卸载，系统里什么都不留。
+
+> macOS 上第一次打开如果提示「无法验证开发者」，**右键 →「打开」**即可，
+> 之后不再拦。
+
+### 自己重新打包
+
+```bash
+python3 build_release.py              # 打当前平台的
+python3 build_release.py --all        # 三个平台都打
+python3 build_release.py --target windows-x64
+```
+
+产物在 `dist/`。做法是给每个平台下一份预编译的便携 Python
+（[python-build-standalone](https://github.com/astral-sh/python-build-standalone)），
+再用 `pip install --target --platform` 装上目标平台的依赖（只有 lxml 带二进制）。
+
 ## 跨平台
 
 Windows、macOS、Linux 都能跑。核心逻辑（Flask、SQLite、jieba、python-docx）
@@ -343,6 +372,7 @@ ocr.py           图片 OCR（macOS Vision）
 backup.py        数据库备份
 web/index.html   单文件前端
 run.py           跨平台启动器：建环境、装依赖、挑端口、开浏览器
+build_release.py 打免安装包：三个平台各下一份便携 Python 塞进去
 启动写作台.command / .bat / .sh   三平台双击壳
 scripts/init_words.py  一次性导入自己的词表（读数据目录里的 seed/words.json）
 ```
