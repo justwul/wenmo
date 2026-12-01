@@ -997,7 +997,7 @@ mark.wl-mark.neg{
                 title="设置 DeepSeek API Key">⚙ Key</button>
       </div>
       <div class="web-input-row">
-        <input class="web-input" id="webQ" placeholder="搜什么？如：2026 某某赛事 赛事经济"
+        <input class="web-input" id="webQ" placeholder="搜什么？如：2026 某某活动 活动情况"
                onkeydown="if(event.key==='Enter')doWebSearch()">
         <button class="btn pri" onclick="doWebSearch()">搜索并取正文</button>
       </div>
@@ -1849,7 +1849,7 @@ function newProject(){
   const ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
   openModal(`<h3>新建项目</h3>
     <div class="field"><label>项目名 / 主题</label>
-      <input id="npName" placeholder="如：某某赛事组委会工作会议"></div>
+      <input id="npName" placeholder="如：某某活动组委会工作会议"></div>
     <div class="field"><label>日期</label>
       <input id="npDate" value="${ymd}" placeholder="YYYYMMDD"></div>
     <div class="field"><label>文种</label>
@@ -2234,7 +2234,7 @@ function addMaterial(){
     <div class="field"><label>小节</label>
       <input id="amSec" value="手工补充"></div>
     <div class="field"><label>内容（一条一个事实）</label>
-      <textarea id="amCon" rows="4" placeholder="如：2025年举办省级以上赛事 152 场。"></textarea></div>
+      <textarea id="amCon" rows="4" placeholder="如：2025年举办省级以上活动 152 场。"></textarea></div>
     <div class="modal-actions">
       <button class="btn" onclick="closeModal()">取消</button>
       <button class="btn pri" onclick="doAddMaterial()">保存</button>
@@ -3315,7 +3315,7 @@ const IMPORT_SPEC = {
   "kind": "lexicon",
   "items": [
     { "category": "业务", "word": "群众体育" },
-    { "category": "赛事", "word": "某某赛事名", "note": "备注可选" }
+    { "category": "活动", "word": "某某活动名", "note": "备注可选" }
   ]
 }`,
     fields: 'category 分类、word 词本身、note 备注（可选）、enabled 是否启用（1/0，可选）',

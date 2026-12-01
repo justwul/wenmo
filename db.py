@@ -134,7 +134,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS snippet_fts USING fts5(
 -- 与 tag 表的分工：lexicon 是「打标规则」，tag 是「已打出的标签实例」
 CREATE TABLE IF NOT EXISTS lexicon (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    category   TEXT NOT NULL,               -- 业务|赛事|主体|领导|文种|场景|自定义
+    category   TEXT NOT NULL,               -- 业务|活动|主体|领导|文种|场景|自定义
     word       TEXT NOT NULL,
     enabled    INTEGER NOT NULL DEFAULT 1,
     builtin    INTEGER NOT NULL DEFAULT 0,  -- 1 = 内置词（可停用可删，删了不再自愈）
@@ -218,7 +218,7 @@ CREATE INDEX IF NOT EXISTS idx_cat_scope ON category(scope, sort);
 
 -- ============ 正负词库：审校用词表 ============
 -- kind: pos 正词（基准写法，出现变体即告警） / neg 负词（出现即高亮）
--- category: 政治术语 / 单位名称 / 领导姓名 / 赛事名称 / 禁用表述
+-- category: 政治术语 / 单位名称 / 领导姓名 / 活动名称 / 禁用表述
 -- variants: 常见错误写法，JSON 数组。正词用它判「多字缺字错字」；
 --           neg 词也用它收录同义表述（如某人名带职务的写法）
 CREATE TABLE IF NOT EXISTS wordlist (
@@ -298,6 +298,34 @@ MIGRATIONS = [
 ]
 
 
+# 术语统一（一次性）：早期版本把活动类词条归在「赛事」下，现在统一叫「活动」。
+# 放在建表之后跑，已迁移过的库不受影响。
+TERM_MIGRATIONS = [
+    ("lexicon", "category", "赛事", "活动"),
+    ("category", "name", "赛事", "活动"),
+    ("wordlist", "category", "赛事名称", "活动名称"),
+    ("category", "name", "赛事名称", "活动名称"),
+]
+
+
+def _migrate_terms(conn):
+    fixed = []
+    for table, col, old, new in TERM_MIGRATIONS:
+        try:
+            cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+            if not cols or col not in cols:
+                continue
+            n = conn.execute(
+                f"UPDATE {table} SET {col}=? WHERE {col}=?", (new, old)).rowcount
+            if n:
+                fixed.append(f"{table}.{col}: {old}→{new} ×{n}")
+        except sqlite3.Error:
+            pass
+    if fixed:
+        conn.commit()
+    return fixed
+
+
 def _migrate(conn):
     fixed = []
     for table, col, decl in MIGRATIONS:
@@ -324,6 +352,9 @@ def init_db():
     fixed = _migrate(conn)
     if fixed:
         print("已补列:", ", ".join(fixed))
+    terms = _migrate_terms(conn)
+    if terms:
+        print("已统一术语:", ", ".join(terms))
     return conn
 
 
