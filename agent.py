@@ -22,12 +22,88 @@ import tagger
 import webfetch
 import wordcheck
 
-ENDPOINT = "https://api.deepseek.com/chat/completions"
-DEFAULT_MODEL = "deepseek-flash"
-MODELS = [
-    {"id": "deepseek-flash", "name": "deepseek-flash", "hint": "快，日常起草够用"},
-    {"id": "deepseek-v4-pro", "name": "deepseek-v4-pro", "hint": "慢一些，长文与复杂推敲更好"},
+# 内置提供商。都是 OpenAI 兼容的 chat/completions 协议，换的只是
+# base_url、Key 和模型名。base_url 填到 /v1 这一级，代码里拼 /chat/completions。
+PROVIDERS = [
+    {
+        "id": "deepseek", "name": "DeepSeek",
+        "base_url": "https://api.deepseek.com",
+        "key_url": "https://platform.deepseek.com/api_keys",
+        "key_hint": "platform.deepseek.com/api_keys",
+        "models": ["deepseek-flash", "deepseek-v4-pro"],
+        "note": "官方，便宜，工具调用稳。默认。",
+        "tool_ok": True,
+    },
+    {
+        "id": "moonshot", "name": "月之暗面 Kimi",
+        "base_url": "https://api.moonshot.cn/v1",
+        "key_url": "https://platform.moonshot.cn/console/api-keys",
+        "key_hint": "platform.moonshot.cn → API Keys",
+        "models": ["kimi-k2-0905-preview", "kimi-latest", "moonshot-v1-128k"],
+        "note": "长文能力强，中文公文语感不错。",
+        "tool_ok": True,
+    },
+    {
+        "id": "zhipu", "name": "智谱 GLM",
+        "base_url": "https://open.bigmodel.cn/api/paas/v4",
+        "key_url": "https://bigmodel.cn/usercenter/proj-mgmt/apikeys",
+        "key_hint": "bigmodel.cn → 用户中心 → API Keys",
+        "models": ["glm-4.6", "glm-4-plus", "glm-4-air", "glm-4-flash"],
+        "note": "glm-4-flash 免费额度大，glm-4-air 性价比高。",
+        "tool_ok": True,
+    },
+    {
+        "id": "qwen", "name": "阿里通义千问",
+        "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "key_url": "https://bailian.console.aliyun.com/",
+        "key_hint": "百炼控制台 → API-KEY",
+        "models": ["qwen-max", "qwen-plus", "qwen-turbo"],
+        "note": "走百炼兼容模式，需先开通百炼。",
+        "tool_ok": True,
+    },
+    {
+        "id": "volc", "name": "火山方舟 豆包",
+        "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+        "key_url": "https://console.volcengine.com/ark",
+        "key_hint": "方舟控制台 → API Key 管理",
+        "models": ["doubao-seed-1-6", "doubao-pro-32k", "doubao-pro-128k"],
+        "note": "模型名可能带接入点 ID，以控制台为准。",
+        "tool_ok": True,
+    },
+    {
+        "id": "qianfan", "name": "百度文心",
+        "base_url": "https://qianfan.baidubce.com/v2",
+        "key_url": "https://console.bce.baidu.com/qianfan/overview",
+        "key_hint": "千帆控制台 → 安全认证 → API Key",
+        "models": ["ernie-4.5-turbo-128k", "ernie-4.0-8k", "ernie-speed-128k"],
+        "note": "Key 形如 bce-v3/ALTAK-…，不是 sk- 开头。",
+        "tool_ok": True,
+    },
+    {
+        "id": "openai", "name": "OpenAI",
+        "base_url": "https://api.openai.com/v1",
+        "key_url": "https://platform.openai.com/api-keys",
+        "key_hint": "platform.openai.com → API keys",
+        "models": ["gpt-4o", "gpt-4o-mini", "gpt-4.1"],
+        "note": "需海外网络。",
+        "tool_ok": True,
+    },
+    {
+        "id": "custom", "name": "自定义 / 自建代理",
+        "base_url": "",
+        "key_url": "",
+        "key_hint": "填自己的 OpenAI 兼容地址",
+        "models": [],
+        "note": "任何 OpenAI 兼容的 chat/completions 服务都能接，"
+                "如中转站、vLLM、Ollama、单位内网模型。",
+        "tool_ok": True,
+    },
 ]
+
+PROVIDER_MAP = {p["id"]: p for p in PROVIDERS}
+DEFAULT_PROVIDER = "deepseek"
+DEFAULT_MODEL = "deepseek-flash"
+ENDPOINT = "https://api.deepseek.com/chat/completions"
 THINKING = [
     {"id": "disabled", "name": "不思考", "hint": "响应快，适合改词、查数据"},
     {"id": "enabled", "name": "思考", "hint": "起草长篇、梳理结构时更稳"},
@@ -44,63 +120,126 @@ def config():
     ai = paths.setting("ai") or {}
     if not isinstance(ai, dict):
         ai = {}
+    pid = ai.get("provider") or DEFAULT_PROVIDER
+    prov = PROVIDER_MAP.get(pid) or PROVIDER_MAP[DEFAULT_PROVIDER]
+    models = (prov["models"]
+              or [m for m in (ai.get("custom_models") or []) if m]
+              or [DEFAULT_MODEL])
     return {
-        "provider": ai.get("provider") or "deepseek",
-        "model": ai.get("model") or DEFAULT_MODEL,
+        "provider": pid,
+        "provider_name": (ai.get("custom_name") or prov["name"])
+                          if pid == "custom" else prov["name"],
+        "model": ai.get("model") or models[0],
+        # base_url：自定义提供商必须自己填；内置的用表里的，也允许覆盖
+        "base_url": (ai.get("base_url") or prov["base_url"]).rstrip("/"),
         "temperature": float(ai.get("temperature", 0.7) or 0),
         "thinking": ai.get("thinking") or "disabled",
         "reasoning": ai.get("reasoning") or "high",
         "max_rounds": int(ai.get("max_rounds", 12) or 12),
+        "custom_name": ai.get("custom_name") or "",
     }
+
+
+def endpoint(cfg):
+    """把 base_url 拼成 chat/completions 地址。"""
+    b = (cfg.get("base_url") or "").rstrip("/")
+    if not b:
+        b = "https://api.deepseek.com"
+    if b.endswith("/chat/completions"):
+        return b
+    return b + "/chat/completions"
 
 
 def save_config(patch):
     """写回 config.json 的 ai 段（保留其它字段）。"""
-    cfg = paths.config()
+    import copy
+    cfg = copy.deepcopy(paths.config() or {})
     if not isinstance(cfg, dict):
         cfg = {}
     ai = cfg.get("ai")
     if not isinstance(ai, dict):
         ai = {}
-    for k in ("provider", "model", "temperature", "thinking", "reasoning",
-              "max_rounds", "key", "base_url"):
-        if k in patch:
-            v = patch[k]
-            if k == "key" and not v:
-                ai.pop("key", None)
-                continue
-            ai[k] = v
-    cfg["ai"] = ai
 
+    old_prov = ai.get("provider") or DEFAULT_PROVIDER
+    new_prov = patch.get("provider") or old_prov
+
+    # 换了一家：旧的 key、地址、模型名都不再适用，先清干净再写新的
+    if new_prov != old_prov:
+        for k in ("key", "base_url", "custom_name", "custom_models", "model"):
+            ai.pop(k, None)
+    # 切回内置提供商时，自定义地址与模型列表也一并清掉
+    if new_prov != "custom" and "base_url" not in patch:
+        ai.pop("base_url", None)
+        ai.pop("custom_models", None)
+        ai.pop("custom_name", None)
+
+    for k in ("provider", "model", "temperature", "thinking", "reasoning",
+              "max_rounds", "key", "base_url", "custom_name", "custom_models"):
+        if k not in patch:
+            continue
+        v = patch[k]
+        if k == "key" and not v:
+            ai.pop("key", None)
+            continue
+        if k in ("base_url", "custom_name") and not v:
+            ai.pop(k, None)
+            continue
+        ai[k] = v
+
+    cfg["ai"] = ai
     os.makedirs(paths.DATA_DIR, exist_ok=True)
     tmp = paths.CONFIG_PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
     os.chmod(tmp, 0o600)
     os.replace(tmp, paths.CONFIG_PATH)
+    paths.clear_cache()
     return config()
 
 
 def get_key():
-    """AI Key：config.json 的 ai.key 优先，其次沿用网页获取那套来源。"""
+    """AI Key。
+
+    config.json 的 ai.key 是给**当前这家提供商**用的，优先。
+    没有的话，只有选的是 DeepSeek 才去借外部 ai.json 里那份——
+    那是 DeepSeek 的 key，拿去打 Kimi 或智谱的接口只会 401。
+    """
     ai = paths.setting("ai") or {}
     if isinstance(ai, dict) and (ai.get("key") or "").strip():
         return ai["key"].strip()
-    return webfetch.get_key()
+    if config()["provider"] == "deepseek":
+        return webfetch.get_key()
+    return ""
 
 
 def status():
     k = get_key()
     cfg = config()
+    prov = PROVIDER_MAP.get(cfg["provider"]) or PROVIDER_MAP[DEFAULT_PROVIDER]
+    ai = paths.setting("ai") or {}
+    custom_models = ai.get("custom_models") or []
+    if isinstance(custom_models, str):
+        custom_models = [x.strip() for x in custom_models.replace("，", ",").split(",")
+                         if x.strip()]
+    models = prov["models"] or custom_models or [cfg["model"]]
     return {
         "configured": bool(k),
         "key_tail": ("…" + k[-4:]) if len(k) >= 4 else "",
+        "provider": cfg["provider"],
+        "provider_name": cfg["provider_name"],
+        "providers": PROVIDERS,
+        "key_url": prov["key_url"],
+        "key_hint": prov["key_hint"],
+        "note": prov["note"],
+        "base_url": cfg["base_url"],
+        "custom_name": cfg["custom_name"],
+        "custom_models": custom_models,
         "model": cfg["model"],
-        "models": MODELS,
+        "models": [{"id": m, "name": m} for m in models],
         "thinking": cfg["thinking"],
         "thinking_options": THINKING,
         "temperature": cfg["temperature"],
-        "endpoint": (paths.setting("ai") or {}).get("base_url") or ENDPOINT,
+        "endpoint": endpoint(cfg),
     }
 
 
@@ -356,6 +495,64 @@ def tool_add_words(scope, category, words):
             "scope": scope, "category": category}
 
 
+def tool_set_ai(provider="", model="", base_url="", custom_name=""):
+    """改 AI 自己的提供商 / 模型（真实写入 config.json）。
+
+    provider 填内置 id（deepseek/moonshot/zhipu/qwen/volc/qianfan/openai/custom）。
+    换提供商时旧 Key 会被清掉，得让用户在设置页重填——这里明确告诉模型这点。
+    """
+    want = (provider or "").strip().lower()
+    if not want and not model and not base_url:
+        cur = config()
+        return {"current": cur["provider"], "provider_name": cur["provider_name"],
+                "model": cur["model"], "base_url": cur["base_url"],
+                "available": [{"id": p["id"], "name": p["name"],
+                               "models": p["models"]} for p in PROVIDERS]}
+    if want and want not in PROVIDER_MAP:
+        return {"error": f"没有这家提供商：{want}。可用的有 "
+                         + "、".join(p["id"] for p in PROVIDERS)}
+    patch = {}
+    if want:
+        patch["provider"] = want
+    if model:
+        patch["model"] = model.strip()
+    if base_url:
+        patch["base_url"] = base_url.strip()
+    if custom_name:
+        patch["custom_name"] = custom_name.strip()
+    save_config(patch)
+    paths.clear_cache()
+    st = status()
+    out = {"ok": True, "provider": st["provider"],
+           "provider_name": st["provider_name"], "model": st["model"],
+           "base_url": st["base_url"], "configured": st["configured"]}
+    if not st["configured"]:
+        out["need_key"] = True
+        out["key_url"] = st["key_url"]
+        out["hint"] = f"已切到 {st['provider_name']}，但还没有它的 API Key，" \
+                      f"请到「设置 → AI」里填（获取地址：{st['key_url'] or '自建服务自行提供'}）"
+    return out
+
+
+def tool_read_skill(name=""):
+    """读应用内置的公文技法库。
+
+    不传 name 就列出目录；传文件名读全文。
+    这套技法是写作方法论，写稿前读一读能少走弯路。
+    """
+    import paths as _paths
+    items = _paths.skills_all(include_disabled=False)
+    if not name:
+        return {"total": len(items),
+                "items": [{"file": i["file"], "title": i["title"],
+                           "chars": i["chars"]} for i in items]}
+    text = _paths.read_any_skill(name)
+    if not text:
+        names = "、".join(i["file"] for i in items[:8])
+        return {"error": f"没有「{name}」。可用的有：{names} 等"}
+    return {"name": name, "chars": len(text), "content": text[:12000]}
+
+
 def tool_check_text(text):
     conn = _conn()
     words = [dict(r) for r in conn.execute(
@@ -382,6 +579,8 @@ TOOL_IMPL = {
     "list_words": tool_list_words,
     "add_words": tool_add_words,
     "check_text": tool_check_text,
+    "read_skill": tool_read_skill,
+    "set_ai": tool_set_ai,
 }
 
 TOOLS = [
@@ -481,6 +680,21 @@ TOOLS = [
             "words": {"type": "array", "items": {"type": "string"}}},
             "required": ["scope", "category", "words"]}}},
     {"type": "function", "function": {
+        "name": "set_ai",
+        "description": "查看或修改 AI 自己用哪家大模型。不传参数就报当前配置和可选列表；传 provider 就切换提供商（deepseek/moonshot/zhipu/qwen/volc/qianfan/openai/custom），可同时指定 model 与 base_url。注意：换提供商会清掉旧 Key，用户需要去设置页填新 Key。只在用户明确要求换模型/换家时才调用。",
+        "parameters": {"type": "object", "properties": {
+            "provider": {"type": "string", "description": "提供商 id"},
+            "model": {"type": "string", "description": "模型名"},
+            "base_url": {"type": "string",
+                         "description": "自定义提供商的接口地址，填到 /v1 这一级"},
+            "custom_name": {"type": "string", "description": "自定义提供商的显示名"}}}}},
+    {"type": "function", "function": {
+        "name": "read_skill",
+        "description": "读应用自带的公文技法库（11 份方法论：文种骨架、统领句与小标题、标题弹药库、六题提问、定稿精修、领导发言、批示落实与政策对接、拟办意见等）。不传文件名列出目录；传文件名读全文。用户要起草某类文稿、问写作方法、或要按特定体例写时，先读对应那几份。",
+        "parameters": {"type": "object", "properties": {
+            "name": {"type": "string",
+                     "description": "文件名，如 文种骨架与技法速查.md；留空则列目录"}}}}},
+    {"type": "function", "function": {
         "name": "check_text",
         "description": "用校词库检查一段文字的错字与禁用表述。写完之后自查用。",
         "parameters": {"type": "object", "properties": {
@@ -502,6 +716,13 @@ def system_prompt():
     except Exception:
         n_proj = n_doc = n_ver = n_snip = n_word = 0
     org = paths.setting("org_name") or ""
+    sk = paths.setting("skills") or {}
+    extra = (sk.get("extra_prompt") or "").strip() if isinstance(sk, dict) else ""
+    n_skill = len(paths.skills_all(include_disabled=False))
+    extra_block = f"""
+
+**这个使用者自己的写作偏好（务必遵守）**
+{extra}""" if extra else ""
     return f"""你是「文墨」公文写作台的 AI 助手，坐在写稿人旁边帮他起草、核改、查资料、整理素材。
 
 当前这台写作台里有：{n_proj} 个项目、{n_doc} 个文档、{n_ver} 个版本、{n_snip} 条素材、{n_word} 条校词库词条。
@@ -513,6 +734,12 @@ def system_prompt():
 - 需要最新政策、数据、新闻，用 web_search；已给链接用 fetch_url。
 - 用户让你**写稿或改稿**时：先读现状（list_versions + read_version）了解体例和口径，再动笔，最后用 write_version 存成新版本。不要没读就写。
 - 写完可以用 check_text 自查一遍错字和禁用表述，把结果告诉用户。
+- 这台写作台自带一套**公文技法库**（现有 {n_skill} 份可用：文种骨架、统领句与小标题、
+  标题弹药库、六题提问、定稿精修、领导发言、批示落实与政策对接、拟办意见规范等，
+  使用者还可能加了自己的）。起草某类文稿前用 read_skill 读对应那几份，
+  按里面的体例来，不要凭感觉写。
+- 用户说「换个模型」「换成 Kimi/通义/文心」这类，用 set_ai；换完如果要重填 Key，
+  把获取 Key 的地址一并告诉用户（不要自己编地址）。
 - 用户让你新建项目或稿件，用 create_project / create_doc，建完把 id 告诉用户。
 - 用户让你改词表、校词库，用 list_words 看现状，再用 add_words 加词；删除类操作这台台子没有开放给 AI，告诉用户在页面上删。
 
@@ -525,7 +752,7 @@ def system_prompt():
 **回答方式**
 - 中文，简洁，先给结论或结果。
 - 调工具时不用解释每一步，事后再简要说明你做了什么。
-- 写进版本或素材后，明确告诉用户存在了哪里。"""
+- 写进版本或素材后，明确告诉用户存在了哪里。{extra_block}"""
 
 
 # ---------------------------------------------------------------- 调模型
@@ -561,7 +788,7 @@ def chat(messages, max_rounds=None):
 
     cfg = config()
     rounds = max_rounds or cfg["max_rounds"]
-    base = (paths.setting("ai") or {}).get("base_url") or ENDPOINT
+    base = endpoint(cfg)
 
     msgs = [{"role": "system", "content": system_prompt()}] + list(messages)
     steps = []
@@ -681,7 +908,7 @@ def chat_stream(messages, max_rounds=None):
 
     cfg = config()
     rounds = max_rounds or cfg["max_rounds"]
-    base = (paths.setting("ai") or {}).get("base_url") or ENDPOINT
+    base = endpoint(cfg)
     msgs = [{"role": "system", "content": system_prompt()}] + list(messages)
     usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
     model = cfg["model"]
@@ -801,6 +1028,8 @@ TOOL_LABEL = {
     "list_words": "查看词表",
     "add_words": "添加词条",
     "check_text": "校对文字",
+    "read_skill": "查技法",
+    "set_ai": "切换模型",
 }
 
 def _summarize(name, result):
@@ -836,4 +1065,14 @@ def _summarize(name, result):
         return f"加了 {len(result.get('added') or [])} 个词"
     if name == "check_text":
         return f"{result.get('total',0)} 处需要看"
+    if name == "set_ai":
+        if result.get("error"):
+            return str(result["error"])[:60]
+        if "available" in result:
+            return f"当前 {result.get('provider_name','')} / {result.get('model','')}"
+        return f"已切到 {result.get('provider_name','')} / {result.get('model','')}"
+    if name == "read_skill":
+        if "total" in result:
+            return f"{result['total']} 份技法"
+        return f"读了《{result.get('name','')}》，{result.get('chars',0)} 字"
     return "完成"

@@ -203,8 +203,11 @@ def api_agent_stream():
 @app.route("/api/agent/config", methods=["POST"])
 def api_agent_config():
     d = request.get_json(force=True) or {}
-    if d.get("key") is not None and d["key"] and not str(d["key"]).startswith("sk-"):
-        return err("Key 一般以 sk- 开头，核对一下")
+    # 各家 Key 前缀不同（DeepSeek/Kimi/智谱是 sk-，百度是 bce-v3/），
+    # 只拦明显不对的短串
+    k = str(d.get("key") or "").strip()
+    if k and len(k) < 12:
+        return err("Key 看起来太短，核对一下")
     agent.save_config(d)
     paths.clear_cache()
     return ok(**agent.status())
@@ -1317,15 +1320,156 @@ TYPE_TO_REF = {**_DEFAULT_TECH,
                **(paths.setting("technique_map") or {})}
 
 
+# 文种 → 内置技能里的参考文件（应用自带那套，不需要额外配置）
+BUILTIN_REF = {
+    "报告": ["文种骨架与技法速查.md", "统领句与小标题技法.md"],
+    "汇报稿": ["文种骨架与技法速查.md", "领导发言与汇报材料.md"],
+    "汇报提纲": ["领导发言与汇报材料.md", "文种骨架与技法速查.md"],
+    "讲话稿": ["文种骨架与技法速查.md", "领导发言与汇报材料.md"],
+    "讲话要点": ["领导发言与汇报材料.md"],
+    "发言": ["领导发言与汇报材料.md", "文种骨架与技法速查.md"],
+    "主持词": ["文种骨架与技法速查.md"],
+    "主持讲话": ["文种骨架与技法速查.md"],
+    "请示": ["文种骨架与技法速查.md", "写作文种模板.md"],
+    "复函": ["文种骨架与技法速查.md", "写作文种模板.md"],
+    "函": ["写作文种模板.md"],
+    "总结": ["文种骨架与技法速查.md", "写作文种模板.md"],
+    "学习体会": ["文种骨架与技法速查.md"],
+    "陈述报告": ["文种骨架与技法速查.md"],
+    "申办陈述": ["文种骨架与技法速查.md"],
+    "拟办意见": ["拟办意见写作规范.md", "文种骨架与技法速查.md"],
+    "批示落实": ["批示落实与政策对接.md"],
+    "政策对接": ["批示落实与政策对接.md"],
+    "定稿精修": ["定稿精修与复盘清单.md"],
+    "标题": ["标题体系与句式弹药库.md", "统领句与小标题技法.md"],
+}
+
+
+def _save_skills_conf(patch):
+    """写回 config.json 的 skills 段。"""
+    cfg = paths.config() or {}
+    if not isinstance(cfg, dict):
+        cfg = {}
+    sk = cfg.get("skills")
+    if not isinstance(sk, dict):
+        sk = {}
+    sk.update(patch)
+    cfg["skills"] = sk
+    os.makedirs(paths.DATA_DIR, exist_ok=True)
+    tmp = paths.CONFIG_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, paths.CONFIG_PATH)
+    paths.clear_cache()
+
+
+@app.route("/api/skills")
+def api_skills():
+    """技法清单：内置 + 用户自建，带启用状态。"""
+    conf = paths.setting("skills") or {}
+    if not isinstance(conf, dict):
+        conf = {}
+    return ok(items=paths.skills_all(),
+              builtin_dir=paths.BUILTIN_SKILL_DIR,
+              user_dir=paths.user_skill_dir(),
+              extra_prompt=conf.get("extra_prompt") or "")
+
+
+@app.route("/api/skills/upload", methods=["POST"])
+def api_skill_upload():
+    """上传一份自己的技法（.md）。存到数据目录，不进仓库。"""
+    d = request.get_json(force=True) or {}
+    name = (d.get("name") or "").strip()
+    content = (d.get("content") or "").strip()
+    if not name:
+        return err("文件名不能为空")
+    if not name.endswith(".md"):
+        name += ".md"
+    if "/" in name or "\\" in name or name.startswith("."):
+        return err("文件名不能带路径")
+    if not content:
+        return err("内容是空的")
+    if len(content) > 400000:
+        return err("单份技法不要超过 40 万字")
+    d_dir = paths.user_skill_dir()
+    os.makedirs(d_dir, exist_ok=True)
+    with open(os.path.join(d_dir, name), "w", encoding="utf-8") as f:
+        f.write(content)
+    return ok(name=name, items=paths.skills_all())
+
+
+@app.route("/api/skills/delete", methods=["POST"])
+def api_skill_delete():
+    """删除自己上传的技法（内置的删不掉，只能停用）。"""
+    d = request.get_json(force=True) or {}
+    name = (d.get("name") or "").strip()
+    p = os.path.join(paths.user_skill_dir(), name)
+    if not name or "/" in name or "\\" in name or not os.path.isfile(p):
+        return err("没有这份自建技法")
+    os.remove(p)
+    return ok(items=paths.skills_all())
+
+
+@app.route("/api/skills/toggle", methods=["POST"])
+def api_skill_toggle():
+    """启用/停用某份技法，以及保存写作偏好。"""
+    d = request.get_json(force=True) or {}
+    conf = paths.setting("skills") or {}
+    if not isinstance(conf, dict):
+        conf = {}
+    patch = {}
+
+    if "name" in d:
+        name = (d["name"] or "").strip()
+        known = {i["file"] for i in paths.builtin_skills()} | \
+                {i["file"] for i in paths.user_skills()}
+        if name not in known:
+            return err("没有这份技法")
+        off = {str(x) for x in (conf.get("disabled") or [])}
+        if d.get("enabled", True):
+            off.discard(name)
+        else:
+            off.add(name)
+        patch["disabled"] = sorted(off)
+
+    if "extra_prompt" in d:
+        patch["extra_prompt"] = (d["extra_prompt"] or "").strip()[:4000]
+
+    if not patch:
+        return err("没有要改的内容")
+    _save_skills_conf(patch)
+    conf = paths.setting("skills") or {}
+    return ok(items=paths.skills_all(),
+              extra_prompt=conf.get("extra_prompt") or "")
+
+
+@app.route("/api/skills/<path:name>")
+def api_skill_one(name):
+    text = paths.read_any_skill(name)
+    if not text:
+        return err("没有这份技法", 404)
+    return ok(name=name, content=text)
+
+
 @app.route("/api/technique/<doc_type>")
 def api_technique(doc_type):
     refs = TYPE_TO_REF.get(doc_type, [])
     out = []
     for r in refs:
-        p = os.path.join(SKILL_DIR, "references", r)
-        if os.path.isfile(p):
+        p = os.path.join(SKILL_DIR, "references", r) if SKILL_DIR else ""
+        if p and os.path.isfile(p):
             with open(p, encoding="utf-8", errors="ignore") as f:
                 out.append({"name": r, "content": f.read()})
+    # 用户没配技法目录、或该文种没对上，就用应用自带的那套
+    if not out:
+        off = paths.skills_disabled()
+        for r in BUILTIN_REF.get(doc_type, []):
+            if r in off:
+                continue
+            text = paths.read_any_skill(r)
+            if text:
+                out.append({"name": r, "content": text})
     # 通用铁律
     common = os.path.join(SKILL_DIR, "references", "写作铁律.md")
     if os.path.isfile(common):

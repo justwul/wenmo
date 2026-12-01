@@ -53,6 +53,7 @@ SEED_DIR = os.path.join(DATA_DIR, "seed")
 
 # 应用内的静态资源
 WEB_DIR = os.path.join(APP_DIR, "web")
+BUILTIN_SKILL_DIR = os.path.join(APP_DIR, "skills", "gongwen")
 SCRIPTS_DIR = os.path.join(APP_DIR, "scripts")
 
 
@@ -111,6 +112,111 @@ def skill_dir():
     """写作技法参考资料目录（可选）。"""
     v = os.environ.get("GONGWEN_SKILL_DIR") or setting("skill_dir") or ""
     return os.path.abspath(os.path.expanduser(v)) if v else ""
+
+
+def user_skill_dir():
+    """用户自己的技法目录，放在数据目录里，不进版本库。"""
+    return os.path.join(DATA_DIR, "skills")
+
+
+def _scan_skill_dir(d, scope):
+    out = []
+    if not os.path.isdir(d):
+        return out
+    for fn in sorted(os.listdir(d)):
+        if not fn.endswith(".md"):
+            continue
+        try:
+            text = open(os.path.join(d, fn), encoding="utf-8").read()
+        except OSError:
+            continue
+        title = fn[:-3]
+        for line in text.split("\n"):
+            if line.startswith("# "):
+                title = line[2:].strip()
+                break
+        out.append({"file": fn, "title": title, "chars": len(text),
+                    "scope": scope})
+    return out
+
+
+def user_skills():
+    """用户自己加的技法。"""
+    return _scan_skill_dir(user_skill_dir(), "user")
+
+
+def skills_disabled():
+    """被停用的技法文件名集合（存在 config.json 的 skills.disabled）。"""
+    cfg = setting("skills") or {}
+    if not isinstance(cfg, dict):
+        return set()
+    v = cfg.get("disabled") or []
+    return {str(x) for x in v if str(x).strip()}
+
+
+def skills_all(include_disabled=True):
+    """内置 + 用户，按启用状态标注。用户的排在前面。"""
+    off = skills_disabled()
+    builtin = builtin_skills()
+    for it in builtin:
+        it.setdefault("scope", "builtin")
+    items = user_skills() + builtin
+    for it in items:
+        it["enabled"] = it["file"] not in off
+    return items if include_disabled else [i for i in items if i["enabled"]]
+
+
+def read_any_skill(name):
+    """先找用户的，再找内置的。"""
+    text = read_user_skill(name)
+    return text or read_builtin_skill(name)
+
+
+def read_user_skill(name):
+    if not name or "/" in name or "\\" in name or not name.endswith(".md"):
+        return ""
+    p = os.path.join(user_skill_dir(), name)
+    if not os.path.isfile(p):
+        return ""
+    try:
+        return open(p, encoding="utf-8").read()
+    except OSError:
+        return ""
+
+
+def builtin_skills():
+    """应用自带的技法库：[(文件名, 标题, 字数)]，读不到返回空。"""
+    d = BUILTIN_SKILL_DIR
+    if not os.path.isdir(d):
+        return []
+    out = []
+    for fn in sorted(os.listdir(d)):
+        if not fn.endswith(".md"):
+            continue
+        try:
+            text = open(os.path.join(d, fn), encoding="utf-8").read()
+        except OSError:
+            continue
+        title = fn[:-3]
+        for line in text.split("\n"):
+            if line.startswith("# "):
+                title = line[2:].strip()
+                break
+        out.append({"file": fn, "title": title, "chars": len(text)})
+    return out
+
+
+def read_builtin_skill(name):
+    """按文件名读一份内置技法，读不到返回空串。"""
+    if not name or "/" in name or "\\" in name or not name.endswith(".md"):
+        return ""
+    p = os.path.join(BUILTIN_SKILL_DIR, name)
+    if not os.path.isfile(p):
+        return ""
+    try:
+        return open(p, encoding="utf-8").read()
+    except OSError:
+        return ""
 
 
 def port():

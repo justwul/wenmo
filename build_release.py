@@ -49,7 +49,7 @@ APP_FILES = [
     "index_legacy.py", "webfetch.py", "extract.py", "ocr.py", "backup.py",
     "run.py", "requirements.txt", "README.md", "LICENSE",
 ]
-APP_DIRS = ["web", "scripts"]
+APP_DIRS = ["web", "scripts", "skills"]   # skills = 内置公文技法库
 
 START_MAC = """#!/bin/bash
 # 文墨 · 公文写作台

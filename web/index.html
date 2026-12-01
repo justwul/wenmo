@@ -578,12 +578,44 @@ button{cursor:pointer;border:none;background:none}
   line-height:1.9;
 }
 
+/* 技法自定义 */
+.sk-sec{margin-bottom:11px}
+.sk-sec-h{
+  display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;
+  color:var(--ink-2);margin-bottom:6px;
+}
+.sk-list{
+  border:1px solid var(--line-2);border-radius:7px;overflow:hidden;
+  max-height:150px;overflow-y:auto;
+}
+.sk-row{
+  display:flex;align-items:center;gap:7px;padding:5px 9px;cursor:pointer;
+  border-bottom:1px solid var(--line-2);transition:background var(--t);
+}
+.sk-row:last-child{border-bottom:none}
+.sk-row:hover{background:var(--surface-2)}
+.sk-name{
+  flex:1;min-width:0;font-size:12.5px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;
+}
+.sk-name:hover{color:var(--accent);text-decoration:underline}
+.sk-size{font-size:10.5px;color:var(--ink-3);flex-shrink:0}
+.sk-del{
+  width:18px;height:18px;border-radius:5px;border:none;background:transparent;
+  color:var(--ink-3);cursor:pointer;font-size:12px;flex-shrink:0;padding:0;
+}
+.sk-del:hover{background:var(--red-soft);color:var(--red)}
+
 /* 设置页 */
-.set-wrap{flex:1;overflow-y:auto;padding:24px 30px 40px}
+.set-wrap{flex:1;overflow-y:auto;padding:18px 24px 28px}
 .set-grid{
-  display:grid;gap:16px;max-width:1180px;
-  grid-template-columns:repeat(auto-fit,minmax(430px,1fr));
+  display:grid;gap:14px;max-width:1560px;
+  grid-template-columns:repeat(auto-fit,minmax(400px,1fr));
   align-items:start;
+}
+/* 宽屏固定三列，一页放下 */
+@media (min-width:1240px){
+  .set-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 .set-col{display:flex;flex-direction:column;gap:16px;min-width:0}
 .set-tabs{display:flex;gap:4px;margin-bottom:18px}
@@ -596,21 +628,24 @@ button{cursor:pointer;border:none;background:none}
 .set-tab:hover{color:var(--accent)}
 .set-card{
   background:var(--surface);border:1px solid var(--line);border-radius:11px;
-  padding:18px 20px;
+  padding:14px 16px;
 }
-.set-card h4{font-size:13.5px;font-weight:650;margin-bottom:14px}
-.set-row{display:flex;gap:10px;align-items:flex-start;margin-bottom:13px}
+.set-card h4{font-size:13px;font-weight:650;margin-bottom:10px}
+.set-row{display:flex;gap:8px;align-items:flex-start;margin-bottom:9px}
 .set-row label{
-  width:96px;flex-shrink:0;font-size:12.5px;color:var(--ink-2);padding-top:8px;
+  width:74px;flex-shrink:0;font-size:12px;color:var(--ink-2);padding-top:7px;
+  line-height:1.4;
 }
 .set-row .ctl{flex:1;min-width:0}
 .set-row input,.set-row select,.set-row textarea{
-  width:100%;padding:8px 11px;border-radius:7px;border:1px solid var(--line);
-  background:var(--surface-2);font-size:13px;outline:none;font-family:inherit;
+  width:100%;box-sizing:border-box;
+  padding:6px 9px;border-radius:6px;border:1px solid var(--line);
+  background:var(--surface-2);font-size:12.5px;outline:none;font-family:inherit;
 }
 .set-row input:focus,.set-row select:focus{border-color:var(--accent-line);background:var(--surface)}
-.set-hint{font-size:11.5px;color:var(--ink-3);margin-top:5px;line-height:1.6}
-.set-actions{display:flex;gap:8px;align-items:center;margin-top:4px}
+.set-hint{font-size:11px;color:var(--ink-3);margin-top:4px;line-height:1.55}
+.set-actions{display:flex;gap:7px;align-items:center;margin-top:2px;flex-wrap:wrap}
+.set-actions .btn{padding:6px 12px;font-size:12.5px}
 .set-badge{
   display:inline-flex;align-items:center;gap:5px;font-size:11.5px;
   padding:3px 9px;border-radius:12px;background:var(--surface-2);
@@ -618,9 +653,9 @@ button{cursor:pointer;border:none;background:none}
 }
 .set-badge.ok{color:var(--green);border-color:rgba(80,140,90,.35)}
 .set-badge.warn{color:var(--amber);border-color:var(--accent-line)}
-.about-hero{display:flex;gap:16px;align-items:center;margin-bottom:18px}
-.about-hero img{width:64px;height:64px;border-radius:16px}
-.about-hero h2{font-size:19px;font-weight:700;margin-bottom:4px}
+.about-hero{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.about-hero img{width:52px;height:52px;border-radius:13px}
+.about-hero h2{font-size:17px;font-weight:700;margin-bottom:3px}
 .about-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .about-links a,.about-links button{
   display:inline-flex;align-items:center;gap:6px;font-size:12.5px;
@@ -632,11 +667,11 @@ button{cursor:pointer;border:none;background:none}
   border-color:var(--accent);color:var(--accent);
 }
 .coffee{
-  display:flex;gap:14px;align-items:center;padding:14px;border-radius:10px;
+  display:flex;gap:12px;align-items:center;padding:11px;border-radius:9px;
   background:var(--accent-soft);border:1px solid var(--accent-line);
 }
-.coffee img{width:150px;height:150px;border-radius:8px;background:#fff;object-fit:contain}
-.coffee-txt{font-size:12.5px;line-height:1.85;color:var(--ink-2)}
+.coffee img{width:92px;height:92px;border-radius:7px;background:#fff;object-fit:contain}
+.coffee-txt{font-size:11.5px;line-height:1.75;color:var(--ink-2)}
 
 /* 网页获取 */
 .web-panel{
@@ -3919,7 +3954,7 @@ function renderSettings(){
   <div class="set-grid">
 
     <div class="set-col">
-      <div class="set-card">
+<div class="set-card">
         <h4>基本信息</h4>
         <div class="set-row"><label>单位名称</label><div class="ctl">
           <input id="stOrg" value="${esc(b.org_name||'')}" placeholder="显示在左上角，留空则不显示">
@@ -3935,8 +3970,7 @@ function renderSettings(){
           <div class="set-hint">改了要重启服务才生效。</div></div></div>
         <div class="set-actions"><button class="btn pri" onclick="saveBasic()">保存基本信息</button></div>
       </div>
-
-      <div class="set-card">
+<div class="set-card">
         <h4>数据位置</h4>
         <div class="set-row"><label>数据目录</label><div class="ctl">
           <code style="font-size:12px;color:var(--ink-2);word-break:break-all">${esc(b.data_dir||'')}</code>
@@ -3945,8 +3979,63 @@ function renderSettings(){
           <code style="font-size:12px;color:var(--ink-2);word-break:break-all">${esc(b.app_dir||'')}</code>
           <div class="set-hint">想换位置就设环境变量 <code>GONGWEN_DATA_DIR</code>。</div></div></div>
       </div>
+    </div>
 
-      <div class="set-card">
+    <div class="set-col">
+<div class="set-card">
+        <h4>AI 设置</h4>
+        <div class="set-row"><label>提供商</label><div class="ctl">
+          <select id="stProvider" onchange="pickProvider(this.value)">
+            ${(a.providers||[]).map(p=>
+              `<option value="${p.id}" ${a.provider===p.id?'selected':''}>${esc(p.name)}</option>`
+            ).join('')}
+          </select>
+          <div class="set-hint" id="stProvNote">${esc(a.note||'')}</div></div></div>
+        <div id="stCustom" style="display:none">
+          <div class="set-row"><label>显示名</label><div class="ctl">
+            <input id="stCustomName" value="${esc(a.custom_name||'')}"
+              placeholder="如：单位内网模型"></div></div>
+          <div class="set-row"><label>接口地址</label><div class="ctl">
+            <input id="stCustomUrl" value="${esc(a.base_url||'')}"
+              placeholder="https://example.com/v1">
+            <div class="set-hint">填到 /v1 这一级，程序自己拼 /chat/completions。</div></div></div>
+          <div class="set-row"><label>模型名</label><div class="ctl">
+            <input id="stCustomModels" value="${esc((a.custom_models||[]).join(', '))}"
+              placeholder="多个用逗号分隔，第一个做默认"></div></div>
+        </div>
+        <div class="set-row"><label>API Key</label><div class="ctl">
+          <input id="stKey" type="password" autocomplete="off"
+            placeholder="${a.configured ? '已配置 '+esc(a.key_tail||'')+'，要换就填新的' : '粘贴 Key'}">
+          <div class="set-hint" id="stKeyHint">
+            ${a.configured
+              ? '<span class="set-badge ok">已配置 '+esc(a.key_tail||'')+'</span>'
+              : '<span class="set-badge warn">未配置</span>'}
+            　${a.key_url
+              ? `获取地址：<a id="stKeyLink" href="${esc(a.key_url)}" target="_blank"
+                  style="color:var(--accent)">${esc(a.key_hint||a.key_url)}</a>　`
+              : '自建服务由你自己提供 Key　'}
+            存在本机 config.json（权限 600），不外传。</div></div></div>
+        <div class="set-row" id="stModelRow"><label>模型</label><div class="ctl">
+          <select id="stModel">${models}</select>
+          <div class="set-hint">需要选支持工具调用（function calling）的模型，
+            否则 AI 用不了查稿件、写版本这些能力。</div></div></div>
+        <div class="set-row"><label>思考模式</label><div class="ctl">
+          <select id="stThink">${thinks}</select>
+          <div class="set-hint">起草长篇、梳理结构时开，改词查数据时关更快。</div></div></div>
+        <div class="set-row"><label>温度</label><div class="ctl">
+          <input id="stTemp" type="number" step="0.1" min="0" max="2"
+            value="${a.temperature!=null?a.temperature:0.7}">
+          <div class="set-hint">越低越稳，公文一般 0.3–0.8。</div></div></div>
+        <div style="font-size:10.5px;color:var(--ink-3);word-break:break-all;margin:-2px 0 8px">
+          接口：<code id="stEndpointText">${esc(a.endpoint||'')}</code>
+        </div>
+        <div class="set-actions">
+          <button class="btn pri" onclick="saveAi()">保存 AI 设置</button>
+          <button class="btn" onclick="testAi()">测试连接</button>
+          <span id="stAiMsg" style="font-size:12px;color:var(--ink-3)"></span>
+        </div>
+      </div>
+<div class="set-card">
         <h4>关于</h4>
         <div class="about-hero">
           <img src="/logo-256.png" alt="文墨">
@@ -3957,10 +4046,9 @@ function renderSettings(){
             </div>
           </div>
         </div>
-        <div style="font-size:12.5px;line-height:1.9;color:var(--ink-2);margin-bottom:12px">
-          一台跑在自己机器上的公文写作台：Markdown 实时渲染、版本链与版本对比、
-          素材库与自动打标、旧稿检索、正负词审校，还能让 AI 助手代查代写。
-          数据全部留在本机，不联网也能写。
+        <div style="font-size:12px;line-height:1.8;color:var(--ink-2);margin-bottom:10px">
+          本地公文写作台：实时渲染、版本链、素材库、旧稿检索、正负词审校，
+          还能让 AI 代查代写。数据全部留在本机，不联网也能写。
         </div>
         <div class="about-links">
           <a href="${esc(ab.repo||'')}" target="_blank">GitHub 仓库</a>
@@ -3971,39 +4059,14 @@ function renderSettings(){
     </div>
 
     <div class="set-col">
-      <div class="set-card">
-        <h4>AI 设置</h4>
-        <div class="set-row"><label>提供商</label><div class="ctl">
-          <select id="stProvider"><option value="deepseek" selected>DeepSeek</option></select>
-          <div class="set-hint">暂时内置 DeepSeek，接口走 OpenAI 兼容格式。</div></div></div>
-        <div class="set-row"><label>API Key</label><div class="ctl">
-          <input id="stKey" type="password" autocomplete="off"
-            placeholder="${a.configured ? '已配置 '+esc(a.key_tail||'')+'，要换就填新的' : 'sk-…'}">
-          <div class="set-hint">
-            ${a.configured
-              ? '<span class="set-badge ok">已配置 '+esc(a.key_tail||'')+'</span>'
-              : '<span class="set-badge warn">未配置</span>'}
-            　存在本机 config.json（权限 600），不外传。</div></div></div>
-        <div class="set-row"><label>模型</label><div class="ctl">
-          <select id="stModel">${models}</select></div></div>
-        <div class="set-row"><label>思考模式</label><div class="ctl">
-          <select id="stThink">${thinks}</select>
-          <div class="set-hint">起草长篇、梳理结构时开，改词查数据时关更快。</div></div></div>
-        <div class="set-row"><label>温度</label><div class="ctl">
-          <input id="stTemp" type="number" step="0.1" min="0" max="2"
-            value="${a.temperature!=null?a.temperature:0.7}">
-          <div class="set-hint">越低越稳，公文一般 0.3–0.8。</div></div></div>
-        <div class="set-row"><label>接口地址</label><div class="ctl">
-          <code style="font-size:11.5px;color:var(--ink-2);word-break:break-all">${esc(a.endpoint||'')}</code>
-          <div class="set-hint">要改用自建代理，在 config.json 的 ai.base_url 里填。</div></div></div>
-        <div class="set-actions">
-          <button class="btn pri" onclick="saveAi()">保存 AI 设置</button>
-          <button class="btn" onclick="testAi()">测试连接</button>
-          <span id="stAiMsg" style="font-size:12px;color:var(--ink-3)"></span>
+<div class="set-card">
+        <h4>公文技法库</h4>
+        <div style="font-size:11.5px;line-height:1.75;color:var(--ink-2);margin-bottom:10px">
+          自带公文写作方法论，AI 起草时会自己查。可停用、可补充自己的、可写偏好。
         </div>
+        <div id="skBox"><div style="font-size:12px;color:var(--ink-3)">加载中…</div></div>
       </div>
-
-      <div class="set-card">
+<div class="set-card">
         <h4>请我喝杯咖啡</h4>
         <div class="coffee">
           <img src="/coffee.png" alt="赞赏码">
@@ -4016,6 +4079,155 @@ function renderSettings(){
     </div>
 
   </div>`;
+  loadSkills();          // 技法清单是异步拉的，渲染完再填
+}
+
+/* ═════════ 技法自定义 ═════════ */
+let SK = { items: [], extra: '' };
+
+async function loadSkills(){
+  const j = await api('/api/skills');
+  const box = $('skBox'); if(!box) return;
+  if(!j.ok){ box.innerHTML = '<div style="font-size:12px;color:var(--red)">读不到技法库</div>'; return; }
+  SK.items = j.items || [];
+  SK.extra = j.extra_prompt || '';
+  renderSkills();
+}
+
+function renderSkills(){
+  const box = $('skBox');
+  const builtin = SK.items.filter(i=>i.scope !== 'user');
+  const mine = SK.items.filter(i=>i.scope === 'user');
+  const onN = SK.items.filter(i=>i.enabled).length;
+
+  const row = (it)=>`
+    <label class="sk-row">
+      <input type="checkbox" ${it.enabled?'checked':''}
+        onchange="toggleSkill('${esc(it.file)}', this.checked)"
+        style="accent-color:var(--accent);width:auto;flex:0 0 auto">
+      <span class="sk-name" onclick="readSkill('${esc(it.file)}')"
+        title="点开看内容">${esc(it.title)}</span>
+      <span class="sk-size">${it.chars} 字</span>
+      ${it.scope==='user'
+        ? `<button class="sk-del" title="删除" onclick="event.preventDefault();delSkill('${esc(it.file)}')">×</button>`
+        : ''}
+    </label>`;
+
+  box.innerHTML = `
+    <div class="sk-sec">
+      <div class="sk-sec-h">应用自带 <span style="color:var(--ink-3);font-weight:400">（${builtin.length} 份，已启用 ${onN}）</span></div>
+      <div class="sk-list">${builtin.map(row).join('')}</div>
+    </div>
+
+    <div class="sk-sec">
+      <div class="sk-sec-h">我自己的技法
+        <span style="color:var(--ink-3);font-weight:400">（${mine.length} 份）</span>
+        <button class="btn sm ghost" style="margin-left:auto" onclick="addSkill()">+ 加一份</button>
+      </div>
+      ${mine.length ? `<div class="sk-list">${mine.map(row).join('')}</div>`
+        : `<div style="font-size:11.5px;color:var(--ink-3);padding:6px 2px">
+             还没有。可以把自己单位的写作规范、常用体例贴进来。</div>`}
+    </div>
+
+    <div class="sk-sec" style="margin-bottom:0">
+      <div class="sk-sec-h">写作偏好
+        <span style="color:var(--ink-3);font-weight:400">（会随每轮对话带给 AI）</span></div>
+      <textarea id="skExtra" rows="3" placeholder="比如：自称用「我局」；小标题统一四字对仗；不要用网络流行语"
+        style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:7px;
+               border:1px solid var(--line);background:var(--surface-2);
+               font-size:12.5px;line-height:1.7;font-family:inherit;outline:none;
+               resize:vertical">${esc(SK.extra)}</textarea>
+      <div class="set-actions" style="margin-top:9px">
+        <button class="btn sm pri" onclick="saveExtra()">保存偏好</button>
+        <button class="btn sm" onclick="openSkills()">浏览全文</button>
+      </div>
+    </div>`;
+}
+
+async function toggleSkill(name, on){
+  const j = await jpost('/api/skills/toggle', {name, enabled: on});
+  if(!j.ok){ toast(j.error||'改不动', true); return; }
+  SK.items = j.items || [];
+  renderSkills();
+  toast(on ? `已启用 ${name}` : `已停用 ${name}`);
+}
+
+async function saveExtra(){
+  const v = $('skExtra').value;
+  const j = await jpost('/api/skills/toggle', {extra_prompt: v});
+  if(!j.ok){ toast(j.error||'保存失败', true); return; }
+  SK.extra = j.extra_prompt || '';
+  toast('写作偏好已保存');
+}
+
+function addSkill(){
+  openModal(`<h3>加一份自己的技法</h3>
+    <div class="field"><label>文件名</label>
+      <input id="skName" placeholder="如：本单位写作规范.md"></div>
+    <div class="field"><label>内容（Markdown）</label>
+      <textarea id="skBody" rows="12" placeholder="# 本单位写作规范&#10;&#10;- 自称统一用「我局」&#10;- 小标题四字对仗"></textarea></div>
+    <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">
+      存在数据目录的 skills/ 里，不进版本库，也不随发布包分发。</div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doAddSkill()">保存</button>
+    </div>`);
+  setTimeout(()=>{ const el=$('skName'); el && el.focus(); }, 60);
+}
+
+async function doAddSkill(){
+  const name = ($('skName').value||'').trim();
+  const content = $('skBody').value;
+  if(!name){ toast('先给个文件名', true); return; }
+  if(!content.trim()){ toast('内容不能为空', true); return; }
+  const j = await jpost('/api/skills/upload', {name, content});
+  if(!j.ok){ toast(j.error||'保存失败', true); return; }
+  closeModal();
+  SK.items = j.items || [];
+  renderSkills();
+  toast('已加入技法库');
+}
+
+async function delSkill(name){
+  if(!confirm(`删除「${name}」？`)) return;
+  const j = await jpost('/api/skills/delete', {name});
+  if(!j.ok){ toast(j.error||'删除失败', true); return; }
+  SK.items = j.items || [];
+  renderSkills();
+  toast('已删除');
+}
+
+async function openSkills(){
+  openModal(`<h3>公文技法库</h3>
+    <div id="skList" class="ai-hist-body" style="padding:0;max-height:56vh">
+      <div class="ai-hist-empty">加载中…</div>
+    </div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">关闭</button></div>`);
+  const j = await api('/api/skills');
+  const box = $('skList'); if(!box) return;
+  const items = j.items || [];
+  if(!items.length){ box.innerHTML = `<div class="ai-hist-empty">没读到技法库</div>`; return; }
+  box.innerHTML = items.map(it=>`
+    <div class="ai-hist-item" onclick="readSkill('${esc(it.file)}')">
+      <span class="t" style="${it.enabled?'':'opacity:.45'}">${esc(it.title)}</span>
+      ${it.scope==='user'?'<span class="d" style="color:var(--accent)">自建</span>':''}
+      <span class="d">${it.chars} 字</span>
+    </div>`).join('');
+}
+
+async function readSkill(name){
+  const j = await api('/api/skills/'+encodeURIComponent(name));
+  if(!j.ok){ toast(j.error||'读不到', true); return; }
+  openModal(`<h3 style="font-size:14px">${esc(name)}</h3>
+    <div class="ai-bubble md"
+      style="max-height:62vh;overflow-y:auto;background:var(--surface-2);
+             border:1px solid var(--line-2);padding:14px 16px">
+      ${mdToHtml(j.content)}
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="openSkills()">返回列表</button>
+      <button class="btn" onclick="closeModal()">关闭</button>
+    </div>`);
 }
 
 async function saveBasic(){
@@ -4030,14 +4242,69 @@ async function saveBasic(){
   loadMeta(); loadSettings();
 }
 
+/* ═════════ 切换提供商 ═════════ */
+async function pickProvider(pid){
+  const isCustom = pid === 'custom';
+  const box = $('stCustom');
+  if(box) box.style.display = isCustom ? '' : 'none';
+
+  // 本地先切（保留已填内容，等按保存才写库）
+  if(isCustom){
+    const note = $('stProvNote');
+    if(note) note.textContent = '任何 OpenAI 兼容的 chat/completions 服务都能接。';
+    // 模型名在上面那个输入框里填，主模型下拉就藏起来
+    const row = $('stModelRow');
+    if(row) row.style.display = 'none';
+    const hint = $('stKeyHint');
+    if(hint) hint.innerHTML =
+      '<span class="set-badge warn">需要你自己的 Key</span>' +
+      '　自建服务由你那边分配，程序不猜。仍存在本机 config.json（权限 600）。';
+    const ki = $('stKey');
+    if(ki) ki.placeholder = '粘自建服务的 Key';
+    const ep = $('stEndpointText');
+    if(ep) ep.textContent = '填上面那个接口地址 + /chat/completions';
+    return;
+  }
+  const row2 = $('stModelRow');
+  if(row2) row2.style.display = '';
+  const p = ((SET.data && SET.data.ai && SET.data.ai.providers) || [])
+    .find(x => x.id === pid);
+  const note = $('stProvNote');
+  if(note && p) note.textContent = p.note || '';
+  const link = $('stKeyLink');
+  if(link && p && p.key_url){
+    link.href = p.key_url;
+    link.textContent = p.key_hint || p.key_url;
+  }
+  const sel = $('stModel');
+  if(sel && p){
+    sel.innerHTML = (p.models||[]).map(m=>`<option value="${m}">${esc(m)}</option>`).join('')
+      || '<option value="">（先在下面填模型名）</option>';
+  }
+}
+
 async function saveAi(){
   const key = ($('stKey').value||'').trim();
+  const pid = $('stProvider').value;
   const body = {
-    provider: $('stProvider').value,
-    model: $('stModel').value,
+    provider: pid,
     thinking: $('stThink').value,
     temperature: parseFloat($('stTemp').value) || 0,
   };
+  if(pid === 'custom'){
+    const url = ($('stCustomUrl').value||'').trim();
+    if(!url){ toast('自定义提供商要填接口地址', true); return; }
+    const mlist = ($('stCustomModels').value||'').split(/[,，]/)
+      .map(x=>x.trim()).filter(Boolean);
+    if(!mlist.length){ toast('至少要填一个模型名', true); return; }
+    body.base_url = url;
+    body.custom_models = mlist;
+    body.custom_name = ($('stCustomName').value||'').trim() || '自定义';
+    body.model = $('stModel').value || mlist[0];
+  } else {
+    body.model = $('stModel').value;
+    body.base_url = '';        // 用内置表里的地址
+  }
   if(key) body.key = key;
   const j = await jpost('/api/agent/config', body);
   if(!j.ok){ toast(j.error||'保存失败', true); return; }
