@@ -409,20 +409,21 @@ button{cursor:pointer;border:none;background:none}
 .ai-head h3{font-size:14px;font-weight:650;flex:1}
 .ai-head .icon-btn{width:26px;height:26px;font-size:12px}
 .ai-toggle{
-  display:inline-flex;align-items:center;gap:5px;height:23px;padding:0 10px;
-  border-radius:12px;border:1px solid var(--line);background:var(--surface-2);
-  color:var(--ink-3);font-size:11.5px;cursor:pointer;font-family:inherit;
-  transition:all var(--t);flex-shrink:0;
+  display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;
+  border-radius:9px;border:1px solid var(--line);background:var(--surface-2);
+  color:var(--ink-3);font-size:12.5px;cursor:pointer;font-family:inherit;
+  transition:all var(--t);flex-shrink:0;white-space:nowrap;align-self:flex-end;
 }
 .ai-toggle i{
-  width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.45;
-  transition:opacity var(--t);
+  width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.4;
+  transition:opacity var(--t),box-shadow var(--t);flex-shrink:0;
 }
 .ai-toggle:hover{border-color:var(--accent-line);color:var(--ink-2)}
 .ai-toggle.on{
-  border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent);
+  border-color:var(--accent);background:var(--accent-soft);color:var(--accent);
+  font-weight:600;
 }
-.ai-toggle.on i{opacity:1;box-shadow:0 0 0 3px rgba(180,83,58,.15)}
+.ai-toggle.on i{opacity:1;box-shadow:0 0 0 4px rgba(180,83,58,.16)}
 .ai-toggle.busy{opacity:.55;pointer-events:none}
 
 .ai-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
@@ -1221,15 +1222,15 @@ mark.wl-mark.neg{
 <div class="ai-panel" id="aiPanel">
   <div class="ai-head">
     <h3>AI 助手</h3>
-    <button class="ai-toggle" id="aiThink" onclick="toggleThink()"
-      title="思考模式：起草长篇、梳理结构时打开">
-      <i></i><span id="aiThinkTxt">思考</span>
-    </button>
     <button class="icon-btn" onclick="aiClear()" title="清空对话">⌫</button>
     <button class="icon-btn" onclick="toggleAi()" title="关闭">✕</button>
   </div>
   <div class="ai-body" id="aiBody"></div>
   <div class="ai-foot">
+    <button class="ai-toggle" id="aiThink" onclick="toggleThink()"
+      title="思考模式：起草长篇、梳理结构时打开">
+      <i></i><span id="aiThinkTxt">思考</span>
+    </button>
     <textarea class="ai-input" id="aiInput" rows="1"
       placeholder="说点什么，比如：把这篇稿子压缩到 800 字"
       onkeydown="aiKey(event)" oninput="aiGrow(this)"></textarea>
