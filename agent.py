@@ -120,6 +120,45 @@ def tool_list_projects():
     return [dict(r) for r in rows]
 
 
+def tool_create_project(name, doc_title=None, doc_date=None):
+    """新建项目（可顺带建一篇主稿）。真实写入。"""
+    conn = _conn()
+    name = (name or "").strip()
+    if not name:
+        return {"error": "项目名不能为空"}
+    pid = conn.execute(
+        "INSERT INTO project (name, doc_date, source) VALUES (?,?, 'ai')",
+        (name, (doc_date or "").strip())).lastrowid
+    did = None
+    if doc_title is None:
+        doc_title = name
+    doc_title = (doc_title or "").strip()
+    if doc_title:
+        did = conn.execute(
+            "INSERT INTO doc (project_id, title, is_main) VALUES (?,?,1)",
+            (pid, doc_title)).lastrowid
+    conn.commit()
+    return {"ok": True, "project_id": pid, "project_name": name,
+            "doc_id": did, "doc_title": doc_title or ""}
+
+
+def tool_create_doc(project_id, title, doc_type=""):
+    """在已有项目下新建一篇稿件。真实写入。"""
+    conn = _conn()
+    title = (title or "").strip()
+    if not title:
+        return {"error": "标题不能为空"}
+    if not conn.execute("SELECT 1 FROM project WHERE id=?",
+                        (project_id,)).fetchone():
+        return {"error": f"项目 {project_id} 不存在"}
+    did = conn.execute(
+        "INSERT INTO doc (project_id, title, doc_type, is_main) VALUES (?,?,?,0)",
+        (project_id, title, doc_type or "")).lastrowid
+    conn.commit()
+    return {"ok": True, "doc_id": did, "title": title,
+            "project_id": project_id}
+
+
 def tool_list_docs(project_id):
     rows = _conn().execute(
         "SELECT d.id, d.title, d.doc_type, d.is_main,"
@@ -329,6 +368,8 @@ def tool_check_text(text):
 
 TOOL_IMPL = {
     "list_projects": tool_list_projects,
+    "create_project": tool_create_project,
+    "create_doc": tool_create_doc,
     "list_docs": tool_list_docs,
     "list_versions": tool_list_versions,
     "read_version": tool_read_version,
@@ -348,6 +389,22 @@ TOOLS = [
         "name": "list_projects",
         "description": "列出写作台里的项目和每个项目的文档数、版本数。不知道有哪些项目时先调这个。",
         "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {
+        "name": "create_project",
+        "description": "新建一个项目（写作任务）。真实写入。用户说「新建项目」「建个稿子」时用。默认会在项目下建一篇同名主稿。",
+        "parameters": {"type": "object", "properties": {
+            "name": {"type": "string", "description": "项目名，通常是主题，如「某某活动组委会工作会议」"},
+            "doc_title": {"type": "string", "description": "主稿标题，留空则与项目同名"},
+            "doc_date": {"type": "string", "description": "日期 YYYYMMDD，可选"}},
+            "required": ["name"]}}},
+    {"type": "function", "function": {
+        "name": "create_doc",
+        "description": "在已有项目下新建一篇稿件。真实写入。",
+        "parameters": {"type": "object", "properties": {
+            "project_id": {"type": "integer"},
+            "title": {"type": "string"},
+            "doc_type": {"type": "string", "description": "文种，如报告/讲话稿，可选"}},
+            "required": ["project_id", "title"]}}},
     {"type": "function", "function": {
         "name": "list_docs",
         "description": "列出某个项目下的文档。",
@@ -456,6 +513,7 @@ def system_prompt():
 - 需要最新政策、数据、新闻，用 web_search；已给链接用 fetch_url。
 - 用户让你**写稿或改稿**时：先读现状（list_versions + read_version）了解体例和口径，再动笔，最后用 write_version 存成新版本。不要没读就写。
 - 写完可以用 check_text 自查一遍错字和禁用表述，把结果告诉用户。
+- 用户让你新建项目或稿件，用 create_project / create_doc，建完把 id 告诉用户。
 - 用户让你改词表、校词库，用 list_words 看现状，再用 add_words 加词；删除类操作这台台子没有开放给 AI，告诉用户在页面上删。
 
 **公文写作要求**
@@ -729,6 +787,8 @@ def chat_stream(messages, max_rounds=None):
 # 工具的中文说明，前端显示用
 TOOL_LABEL = {
     "list_projects": "查看项目",
+    "create_project": "新建项目",
+    "create_doc": "新建稿件",
     "list_docs": "查看文档",
     "list_versions": "查看版本链",
     "read_version": "读取稿件",
@@ -749,6 +809,10 @@ def _summarize(name, result):
         return str(result["error"])[:80]
     if name == "list_projects":
         return f"{len(result)} 个项目"
+    if name == "create_project":
+        return f"已建项目「{result.get('project_name','')}」"
+    if name == "create_doc":
+        return f"已建稿件「{result.get('title','')}」"
     if name == "list_docs":
         return f"{len(result)} 个文档"
     if name == "list_versions":

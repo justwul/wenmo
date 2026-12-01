@@ -201,6 +201,18 @@ CREATE TABLE IF NOT EXISTS conflict (
 CREATE INDEX IF NOT EXISTS idx_cf_project ON conflict(project_id, status);
 
 
+-- ============ AI 对话历史 ============
+-- messages: JSON 数组 [{role, content, steps?, usage?}]
+CREATE TABLE IF NOT EXISTS agent_chat (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    title      TEXT NOT NULL DEFAULT '',
+    messages   TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_chat_updated ON agent_chat(updated_at DESC);
+
+
 -- ============ 分类表：给词表与正负词库各自维护分类名与排序 ============
 -- scope: lex 打标词表 / word 正负词库
 -- 之所以单开一张表：分类要能排序、能建空分类、能改名，光靠词表里的

@@ -210,6 +210,64 @@ def api_agent_config():
 
 
 # ============================================================
+# AI 对话历史
+# ============================================================
+
+@app.route("/api/agent/chats")
+def api_chats():
+    conn = db.get_conn()
+    rows = conn.execute(
+        "SELECT id, title, created_at, updated_at,"
+        " length(messages) AS size FROM agent_chat"
+        " ORDER BY updated_at DESC LIMIT 100").fetchall()
+    return ok(items=[dict(r) for r in rows])
+
+
+@app.route("/api/agent/chats", methods=["POST"])
+def api_chat_new():
+    conn = db.get_conn()
+    d = request.get_json(force=True) or {}
+    cid = conn.execute(
+        "INSERT INTO agent_chat (title, messages) VALUES (?, '[]')",
+        ((d.get("title") or "新对话").strip(),)).lastrowid
+    conn.commit()
+    return ok(id=cid, title=d.get("title") or "新对话")
+
+
+@app.route("/api/agent/chats/<int:cid>", methods=["GET", "PUT", "DELETE"])
+def api_chat_item(cid):
+    conn = db.get_conn()
+    row = conn.execute("SELECT * FROM agent_chat WHERE id=?", (cid,)).fetchone()
+    if request.method == "DELETE":
+        conn.execute("DELETE FROM agent_chat WHERE id=?", (cid,))
+        conn.commit()
+        return ok()
+    if not row:
+        return err("对话不存在", 404)
+    if request.method == "GET":
+        try:
+            msgs = json.loads(row["messages"] or "[]")
+        except ValueError:
+            msgs = []
+        return ok(id=row["id"], title=row["title"], messages=msgs,
+                  created_at=row["created_at"], updated_at=row["updated_at"])
+
+    d = request.get_json(force=True) or {}
+    msgs = d.get("messages")
+    if msgs is not None:
+        if not isinstance(msgs, list):
+            return err("messages 要是数组")
+        conn.execute("UPDATE agent_chat SET messages=?,"
+                     " updated_at=datetime('now','localtime') WHERE id=?",
+                     (json.dumps(msgs, ensure_ascii=False)[:2000000], cid))
+    if d.get("title") is not None:
+        conn.execute("UPDATE agent_chat SET title=? WHERE id=?",
+                     ((d["title"] or "").strip()[:120], cid))
+    conn.commit()
+    return ok()
+
+
+# ============================================================
 # 设置
 # ============================================================
 
