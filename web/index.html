@@ -408,6 +408,23 @@ button{cursor:pointer;border:none;background:none}
 }
 .ai-head h3{font-size:14px;font-weight:650;flex:1}
 .ai-head .icon-btn{width:26px;height:26px;font-size:12px}
+.ai-toggle{
+  display:inline-flex;align-items:center;gap:5px;height:23px;padding:0 10px;
+  border-radius:12px;border:1px solid var(--line);background:var(--surface-2);
+  color:var(--ink-3);font-size:11.5px;cursor:pointer;font-family:inherit;
+  transition:all var(--t);flex-shrink:0;
+}
+.ai-toggle i{
+  width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.45;
+  transition:opacity var(--t);
+}
+.ai-toggle:hover{border-color:var(--accent-line);color:var(--ink-2)}
+.ai-toggle.on{
+  border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent);
+}
+.ai-toggle.on i{opacity:1;box-shadow:0 0 0 3px rgba(180,83,58,.15)}
+.ai-toggle.busy{opacity:.55;pointer-events:none}
+
 .ai-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
 .ai-msg{max-width:100%;font-size:13px;line-height:1.75}
 .ai-msg.user{align-self:flex-end;max-width:86%}
@@ -1204,6 +1221,10 @@ mark.wl-mark.neg{
 <div class="ai-panel" id="aiPanel">
   <div class="ai-head">
     <h3>AI 助手</h3>
+    <button class="ai-toggle" id="aiThink" onclick="toggleThink()"
+      title="思考模式：起草长篇、梳理结构时打开">
+      <i></i><span id="aiThinkTxt">思考</span>
+    </button>
     <button class="icon-btn" onclick="aiClear()" title="清空对话">⌫</button>
     <button class="icon-btn" onclick="toggleAi()" title="关闭">✕</button>
   </div>
@@ -3422,13 +3443,46 @@ async function catDrop(ev, el){
 }
 
 /* ═════════ AI 助手 ═════════ */
-let AI = { msgs: [], busy: false, open: false };
+let AI = { msgs: [], busy: false, open: false, thinking: false };
 
 function toggleAi(){
   AI.open = !AI.open;
   $('aiPanel').classList.toggle('on', AI.open);
-  if(AI.open && !AI.msgs.length) renderAi();
-  if(AI.open) setTimeout(()=>{ const el=$('aiInput'); el && el.focus(); }, 260);
+  if(AI.open){
+    if(!AI.msgs.length) renderAi();
+    refreshThink();
+    setTimeout(()=>{ const el=$('aiInput'); el && el.focus(); }, 260);
+  }
+}
+
+/* 思考开关：就在对话窗口里，不用绕到设置页 */
+async function refreshThink(){
+  const j = await api('/api/agent/status');
+  if(!j.ok) return;
+  AI.thinking = j.thinking === 'enabled';
+  paintThink();
+}
+
+function paintThink(){
+  const b = $('aiThink');
+  if(!b) return;
+  b.classList.toggle('on', !!AI.thinking);
+  $('aiThinkTxt').textContent = AI.thinking ? '思考中' : '不思考';
+  b.title = AI.thinking
+    ? '思考模式已开：起草长篇、梳理结构更稳。点一下关掉'
+    : '思考模式已关：改词、查数据更快。点一下打开';
+}
+
+async function toggleThink(){
+  const b = $('aiThink');
+  b.classList.add('busy');
+  const next = !AI.thinking;
+  const j = await jpost('/api/agent/config', {thinking: next ? 'enabled' : 'disabled'});
+  b.classList.remove('busy');
+  if(!j.ok){ toast(j.error||'切换失败', true); return; }
+  AI.thinking = j.thinking === 'enabled';
+  paintThink();
+  toast(AI.thinking ? '已打开思考模式' : '已关闭思考模式');
 }
 
 function aiGrow(el){
