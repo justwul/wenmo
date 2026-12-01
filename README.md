@@ -42,7 +42,15 @@ python3 -m venv .venv
 # 打开 http://127.0.0.1:7801
 ```
 
-macOS 也可以双击 `启动写作台.command`，脚本会自己建虚拟环境、装依赖、起服务。
+也可以直接双击启动（会自己建虚拟环境、装依赖、挑空闲端口、开浏览器）：
+
+| 系统 | 双击这个 |
+|---|---|
+| macOS | `启动写作台.command` |
+| Windows | `启动写作台.bat` |
+| Linux | `启动写作台.sh` |
+
+三个壳都是薄薄一层，真正的启动逻辑在 `run.py`，跨平台一份。
 
 第一次启动是**完全空**的库：没有项目、没有稿件、没有词表。
 代码包里不带任何词条和数据，词表在「词表」「校词库」两个页面里自己建。
@@ -52,6 +60,35 @@ macOS 也可以双击 `启动写作台.command`，脚本会自己建虚拟环境
 
 ```bash
 ./.venv/bin/python scripts/init_words.py
+```
+
+## 跨平台
+
+Windows、macOS、Linux 都能跑。核心逻辑（Flask、SQLite、jieba、python-docx）
+本身没有平台依赖，几处系统能力做了分支：
+
+| 能力 | macOS | Windows | Linux |
+|---|---|---|---|
+| 选文件夹 | `osascript` 原生框 | PowerShell 文件夹对话框 | `zenity` / `kdialog` |
+| `.doc` / `.wps` 抽正文 | `textutil` 优先，`soffice` 兜底 | `soffice` 兜底 | `soffice` 兜底 |
+| 扫描件 OCR | tesseract 或 Vision | tesseract | tesseract |
+| 启动 | `.command` | `.bat` | `.sh` |
+
+选不到原生对话框时（比如 Linux 上没装 zenity），前端会退回手填路径，功能不受影响。
+
+老格式 `.doc` / `.wps` 在 Windows 和 Linux 上需要装
+[LibreOffice](https://www.libreoffice.org/)（提供 `soffice` 命令）。
+`.docx` / `.txt` / `.md` 不依赖任何外部程序。
+
+扫描件 OCR 需要 `tesseract`（可选，不装只是不能识别图片 PDF）：
+
+```bash
+# macOS
+brew install tesseract tesseract-lang
+# Ubuntu / Debian
+sudo apt install tesseract-ocr tesseract-ocr-chi-sim
+# Windows（装完把安装目录加进 PATH）
+https://github.com/UB-Mannheim/tesseract/wiki
 ```
 
 ## 数据与代码分离
@@ -302,6 +339,8 @@ extract.py       各类文档正文抽取
 ocr.py           图片 OCR（macOS Vision）
 backup.py        数据库备份
 web/index.html   单文件前端
+run.py           跨平台启动器：建环境、装依赖、挑端口、开浏览器
+启动写作台.command / .bat / .sh   三平台双击壳
 scripts/init_words.py  一次性导入自己的词表（读数据目录里的 seed/words.json）
 ```
 

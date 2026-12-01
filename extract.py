@@ -9,6 +9,7 @@
 import os
 import re
 import subprocess
+import sys
 import tempfile
 
 TEXT_EXT = {".txt", ".md", ".markdown"}
@@ -60,6 +61,9 @@ def _from_docx(path):
 
 
 def _from_textutil(path):
+    """macOS 自带的 textutil。其它系统上没有这个命令，直接跳过。"""
+    if sys.platform != "darwin":
+        return None
     fd, tmp = tempfile.mkstemp(suffix=".txt")
     os.close(fd)
     try:

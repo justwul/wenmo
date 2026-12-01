@@ -7,6 +7,7 @@ import json
 import os
 import re
 import sqlite3
+import shutil
 import subprocess
 import sys
 import time
@@ -1018,25 +1019,46 @@ TEXT_EXT = {".docx", ".doc", ".wps", ".txt", ".md", ".markdown", ".rtf"}
 SKIP_DIRS = {"备份", "__MACOSX", "node_modules", ".git", ".venv"}
 
 
+def _pick_folder_native(prompt):
+    """各平台弹一次原生目录选择框，返回路径；选不到返回空串。"""
+    if sys.platform == "darwin":
+        cmd = ["osascript", "-e",
+               f'POSIX path of (choose folder with prompt "{prompt}")']
+    elif sys.platform == "win32":
+        ps = (
+            "Add-Type -AssemblyName System.Windows.Forms;"
+            "$d=New-Object System.Windows.Forms.FolderBrowserDialog;"
+            f"$d.Description='{prompt}';"
+            "$d.ShowNewFolderButton=$true;"
+            "if($d.ShowDialog() -eq 'OK'){Write-Output $d.SelectedPath}"
+        )
+        cmd = ["powershell", "-NoProfile", "-Command", ps]
+    else:
+        # Linux：优先 zenity，其次 kdialog
+        if shutil.which("zenity"):
+            cmd = ["zenity", "--file-selection", "--directory",
+                   f"--title={prompt}"]
+        elif shutil.which("kdialog"):
+            cmd = ["kdialog", "--getexistingdirectory", ".", "--title", prompt]
+        else:
+            return ""
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return ""
+    if r.returncode != 0:
+        return ""
+    return (r.stdout or "").strip().rstrip("/\\")
+
+
 @app.route("/api/pick/folder", methods=["POST"])
 def api_pick_folder():
-    """macOS 弹原生目录选择框。非 macOS 返回错误，前端改用输入框。"""
-    if sys.platform != "darwin":
-        return err("当前系统不支持原生选择框，直接填路径", 501)
+    """弹原生目录选择框；系统不支持时前端退回手填路径。"""
     d = request.get_json(silent=True) or {}
     prompt = d.get("prompt") or "选择要导入的文件夹"
-    try:
-        r = subprocess.run(
-            ["osascript", "-e",
-             f'POSIX path of (choose folder with prompt "{prompt}")'],
-            capture_output=True, text=True, timeout=300)
-    except subprocess.TimeoutExpired:
-        return err("选择超时")
-    if r.returncode != 0:
-        return err("已取消", 499)
-    path = (r.stdout or "").strip().rstrip("/")
+    path = _pick_folder_native(prompt)
     if not path:
-        return err("没有选到文件夹")
+        return err("没选到文件夹，直接在输入框里填路径也一样", 501)
     return ok(path=path)
 
 
