@@ -1,0 +1,3553 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>公文写作台</title>
+<style>
+/* ══════════════════════════════════════════════
+   设计令牌：明亮护眼（暖白底、低饱和墨色、柔和阴影）
+   夜间（深蓝灰底、降低蓝光、文字偏暖白）
+   ══════════════════════════════════════════════ */
+:root{
+  --bg:#f7f6f3;          /* 页面底：暖白，不刺眼 */
+  --surface:#ffffff;     /* 卡片面 */
+  --surface-2:#fbfaf8;   /* 次级面 */
+  --surface-3:#f2f0ec;   /* 悬停/填充 */
+  --line:#e8e5df;        /* 分隔线 */
+  --line-2:#f0eee9;      /* 更弱的线 */
+  --ink:#2b2620;         /* 主文字：暖墨 */
+  --ink-2:#6b6259;       /* 次文字 */
+  --ink-3:#9d948a;       /* 弱文字 */
+  --ink-4:#c0b8ae;       /* 极弱 */
+
+  --accent:#b4533a;      /* 主色：陶土红，克制不刺眼 */
+  --accent-hover:#c15f45;
+  --accent-soft:#fbeeea; /* 主色浅底 */
+  --accent-line:#f0d5cd;
+
+  --blue:#3d6b8f; --blue-soft:#eaf1f6;
+  --green:#4a7c59; --green-soft:#ecf3ee;
+  --amber:#a8792c; --amber-soft:#faf2e2;
+  --red:#a8412e; --red-soft:#fbebe7;
+  --violet:#6b5386; --violet-soft:#f2eef7;
+
+  --shadow-sm:0 1px 2px rgba(43,38,32,.04);
+  --shadow:0 2px 8px rgba(43,38,32,.06);
+  --shadow-lg:0 8px 28px rgba(43,38,32,.10);
+  --r:10px; --r-sm:7px; --r-xs:5px;
+  --t:.18s cubic-bezier(.4,0,.2,1);
+}
+
+[data-theme="dark"]{
+  --bg:#1a1c1f;
+  --surface:#23262a;
+  --surface-2:#282b30;
+  --surface-3:#2f3338;
+  --line:#35393f;
+  --line-2:#2c3035;
+  --ink:#e6e2dc;
+  --ink-2:#a8a29a;
+  --ink-3:#7a746d;
+  --ink-4:#5c5651;
+
+  --accent:#d4785e;
+  --accent-hover:#e08870;
+  --accent-soft:#3a2723;
+  --accent-line:#4d332c;
+
+  --blue:#6d9cc0; --blue-soft:#23303a;
+  --green:#7aa989; --green-soft:#232f27;
+  --amber:#c9a05c; --amber-soft:#332c1e;
+  --red:#d1806b; --red-soft:#3a2622;
+  --violet:#a28bbc; --violet-soft:#2e2836;
+
+  --shadow-sm:0 1px 2px rgba(0,0,0,.2);
+  --shadow:0 2px 8px rgba(0,0,0,.28);
+  --shadow-lg:0 8px 28px rgba(0,0,0,.45);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:-apple-system,"SF Pro SC","PingFang SC","Hiragino Sans GB",
+    "Microsoft YaHei",sans-serif;
+  background:var(--bg); color:var(--ink);
+  font-size:14px; line-height:1.6; overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+  transition:background var(--t), color var(--t);
+}
+button,input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:5px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:var(--ink-4);background-clip:padding-box}
+
+/* ── 顶栏 ── */
+#top{
+  height:52px; display:flex; align-items:center; gap:16px; padding:0 18px;
+  background:var(--surface); border-bottom:1px solid var(--line);
+  flex-shrink:0; position:relative; z-index:10;
+}
+.logo{display:flex;align-items:center;gap:9px;font-weight:650;font-size:15px;letter-spacing:-.2px}
+.logo-mark{
+  width:26px;height:26px;border-radius:8px;flex-shrink:0;
+  background:linear-gradient(135deg,var(--accent),#d4785e);
+  display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:13px;font-weight:700;
+  box-shadow:0 2px 6px rgba(180,83,58,.25);
+}
+.logo small{font-weight:400;color:var(--ink-3);font-size:11px;letter-spacing:0}
+
+.nav{display:flex;gap:2px;margin-left:8px}
+.nav-btn{
+  padding:7px 14px;border-radius:var(--r-sm);font-size:13px;color:var(--ink-2);
+  transition:all var(--t); font-weight:500;
+}
+.nav-btn:hover{background:var(--surface-3);color:var(--ink)}
+.nav-btn.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+
+.top-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.stat-pill{
+  display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;
+  background:var(--surface-2);border:1px solid var(--line-2);
+  font-size:11.5px;color:var(--ink-2);
+}
+.stat-pill b{color:var(--ink);font-weight:650}
+.icon-btn{
+  width:32px;height:32px;border-radius:var(--r-sm);display:flex;
+  align-items:center;justify-content:center;color:var(--ink-2);
+  transition:all var(--t);font-size:15px;
+}
+.icon-btn:hover{background:var(--surface-3);color:var(--ink)}
+
+/* ── 布局 ── */
+#app{display:flex;height:calc(100% - 52px);overflow:hidden}
+.view{display:none;width:100%;} .view.on{display:flex}
+
+/* 左栏 */
+#sidebar{
+  width:252px;flex-shrink:0;background:var(--surface);
+  border-right:1px solid var(--line);display:flex;flex-direction:column;
+}
+.side-head{
+  padding:13px 14px 10px;display:flex;align-items:center;gap:8px;
+  border-bottom:1px solid var(--line-2);
+}
+.side-head h2{
+  font-size:11px;font-weight:650;color:var(--ink-3);
+  letter-spacing:.6px;text-transform:uppercase;
+}
+.side-search{padding:10px 12px 8px}
+.side-search input{
+  width:100%;padding:7px 11px;border-radius:var(--r-sm);
+  border:1px solid var(--line);background:var(--surface-2);
+  font-size:13px;outline:none;transition:all var(--t);
+}
+.side-search input::placeholder{color:var(--ink-4)}
+.side-search input:focus{border-color:var(--accent-line);background:var(--surface)}
+
+.list{flex:1;overflow-y:auto;padding:4px 8px 12px}
+.p-item{
+  padding:9px 11px;border-radius:var(--r-sm);cursor:pointer;
+  transition:all var(--t);margin-bottom:2px;position:relative;
+}
+.p-item:hover{background:var(--surface-3)}
+.p-item.on{background:var(--accent-soft)}
+.p-item.on::before{
+  content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+  width:3px;height:56%;background:var(--accent);border-radius:0 3px 3px 0;
+}
+.p-name{
+  font-size:13.5px;font-weight:520;line-height:1.4;margin-bottom:4px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.p-meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.p-del{
+  opacity:0;font-size:15px;line-height:1;color:var(--ink-4);
+  padding:0 3px;border-radius:4px;transition:all var(--t);flex-shrink:0;
+}
+.p-item:hover .p-del{opacity:1}
+.p-del:hover{color:var(--red);background:var(--red-soft)}
+
+/* 中栏 */
+#main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--surface)}
+.main-head{
+  height:46px;padding:0 18px;display:flex;align-items:center;gap:10px;
+  border-bottom:1px solid var(--line);flex-shrink:0;
+}
+.main-title{
+  font-size:14px;font-weight:620;flex:1;min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+
+/* 编辑器 */
+/* 右栏 */
+#rail{
+  width:352px;flex-shrink:0;background:var(--surface);
+  border-left:1px solid var(--line);display:flex;flex-direction:column;
+}
+.rail-tabs{
+  display:flex;padding:0 12px;border-bottom:1px solid var(--line-2);flex-shrink:0;
+}
+.rail-tab{
+  padding:11px 12px;font-size:12.5px;color:var(--ink-3);font-weight:520;
+  border-bottom:2px solid transparent;margin-bottom:-1px;transition:all var(--t);
+  display:flex;align-items:center;gap:5px;
+}
+.rail-tab:hover{color:var(--ink-2)}
+.rail-tab.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:650}
+.rail-body{flex:1;overflow-y:auto;display:none}
+.rail-body.on{display:block}
+.rail-toolbar{
+  padding:10px 12px;display:flex;gap:6px;align-items:center;
+  border-bottom:1px solid var(--line-2);position:sticky;top:0;
+  background:var(--surface);z-index:2;
+}
+
+/* ── 组件 ── */
+.btn{
+  padding:6px 13px;border-radius:var(--r-sm);font-size:12.5px;font-weight:520;
+  background:var(--surface);border:1px solid var(--line);color:var(--ink-2);
+  transition:all var(--t);white-space:nowrap;
+}
+.btn:hover{background:var(--surface-3);border-color:var(--ink-4);color:var(--ink)}
+.btn.pri{
+  background:var(--accent);border-color:var(--accent);color:#fff;
+  box-shadow:0 1px 3px rgba(180,83,58,.2);
+}
+.btn.pri:hover{background:var(--accent-hover);border-color:var(--accent-hover);color:#fff}
+.btn.sm{padding:4px 9px;font-size:11.5px}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--ink-2)}
+.btn.ghost:hover{background:var(--surface-3);color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+.chip{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 8px;
+  border-radius:20px;font-size:11px;font-weight:500;
+  background:var(--surface-3);color:var(--ink-2);white-space:nowrap;
+}
+.chip.accent{background:var(--accent-soft);color:var(--accent)}
+.chip.blue{background:var(--blue-soft);color:var(--blue)}
+.chip.green{background:var(--green-soft);color:var(--green)}
+.chip.amber{background:var(--amber-soft);color:var(--amber)}
+.chip.red{background:var(--red-soft);color:var(--red)}
+.chip.violet{background:var(--violet-soft);color:var(--violet)}
+.chip .x{
+  cursor:pointer;opacity:.5;font-size:13px;line-height:1;margin-left:1px;
+}
+.chip .x:hover{opacity:1}
+
+.tag-chip{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 10px;
+  border-radius:20px;font-size:12px;cursor:pointer;
+  background:var(--surface-3);color:var(--ink-2);
+  border:1px solid transparent;transition:all var(--t);
+}
+.tag-chip:hover{background:var(--surface);border-color:var(--line)}
+.tag-chip.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line);font-weight:600}
+.tag-chip .n{font-size:10.5px;opacity:.6}
+.tag-chip .dot{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.5}
+
+/* 版本链 */
+.v-item{
+  padding:11px 13px;border-radius:var(--r-sm);margin:0 8px 6px;
+  cursor:pointer;transition:all var(--t);border:1px solid transparent;
+  background:var(--surface-2);
+}
+.v-item:hover{border-color:var(--line);background:var(--surface)}
+.v-item.on{border-color:var(--accent-line);background:var(--accent-soft)}
+.v-head{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.v-num{
+  width:30px;height:30px;border-radius:8px;flex-shrink:0;
+  background:var(--surface-3);color:var(--ink-2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:650;
+}
+.v-item.on .v-num{background:var(--accent);color:#fff}
+.v-info{flex:1;min-width:0}
+.v-src{font-size:12.5px;font-weight:540}
+.v-time{font-size:11px;color:var(--ink-3);margin-top:1px}
+.v-note{
+  font-size:11.5px;color:var(--ink-2);margin-top:5px;padding-left:38px;
+  line-height:1.5;
+}
+.v-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px;padding-left:38px}
+
+/* 素材 */
+.mat-sec{
+  padding:8px 13px 5px;font-size:11px;font-weight:650;color:var(--ink-3);
+  letter-spacing:.4px;text-transform:uppercase;
+}
+.mat-item{
+  padding:10px 12px;border-radius:var(--r-sm);margin:0 8px 5px;
+  transition:all var(--t);border:1px solid transparent;position:relative;
+}
+.mat-item:hover{background:var(--surface-2);border-color:var(--line-2)}
+.mat-item.warn{background:var(--red-soft);border-color:#f0d5cd}
+.mat-top{display:flex;gap:7px;align-items:flex-start}
+.mat-check{margin-top:3px;accent-color:var(--accent);flex-shrink:0}
+.mat-body{flex:1;min-width:0}
+.mat-text{font-size:12.5px;line-height:1.6;word-break:break-word}
+.mat-text.clamp{
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.mat-actions{
+  display:flex;gap:3px;opacity:0;transition:opacity var(--t);flex-shrink:0;
+}
+.mat-item:hover .mat-actions{opacity:1}
+
+/* 口径冲突 */
+.conflict{
+  margin:8px 8px 10px;padding:11px 13px;border-radius:var(--r-sm);
+  background:var(--red-soft);border:1px solid var(--accent-line);
+}
+.conflict-h{
+  font-size:12.5px;font-weight:650;color:var(--red);margin-bottom:8px;
+  display:flex;align-items:center;gap:6px;line-height:1.4;
+}
+.conflict-vals{display:flex;flex-wrap:wrap;gap:5px}
+.conflict-val{
+  padding:4px 10px;border-radius:var(--r-xs);font-size:12px;
+  background:var(--surface);border:1px solid var(--line);
+  cursor:pointer;transition:all var(--t);font-variant-numeric:tabular-nums;
+}
+.conflict-val:hover{border-color:var(--green);color:var(--green)}
+.conflict-val.chosen{background:var(--green-soft);border-color:var(--green);color:var(--green);font-weight:600}
+
+/* 通用素材库页 */
+.lib-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.lib-toolbar{
+  padding:16px 22px;background:var(--surface);border-bottom:1px solid var(--line);
+  display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex-shrink:0;
+}
+.lib-search{
+  flex:1;min-width:200px;padding:9px 13px;border-radius:var(--r-sm);
+  border:1px solid var(--line);background:var(--surface-2);
+  font-size:13.5px;outline:none;transition:all var(--t);
+}
+.lib-search:focus{border-color:var(--accent-line);background:var(--surface)}
+.tagbar{
+  padding:10px 22px;background:var(--surface);border-bottom:1px solid var(--line);
+  display:flex;gap:6px;flex-wrap:wrap;align-items:center;flex-shrink:0;
+  max-height:112px;overflow-y:auto;
+}
+.lib-grid{
+  flex:1;overflow-y:auto;padding:18px 22px;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));
+  gap:13px;align-content:start;
+}
+.card{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+  padding:15px 16px;transition:all var(--t);display:flex;flex-direction:column;
+  box-shadow:var(--shadow-sm);position:relative;
+}
+.card:hover{box-shadow:var(--shadow);border-color:var(--ink-4);transform:translateY(-1px)}
+.card-h{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px}
+.card-title{
+  font-size:13.5px;font-weight:620;line-height:1.45;flex:1;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.card-star{cursor:pointer;color:var(--ink-4);font-size:15px;flex-shrink:0;transition:all var(--t)}
+.card-star.on{color:var(--amber)}
+.card-body{
+  font-size:12.5px;line-height:1.7;color:var(--ink-2);margin-bottom:10px;
+  display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;
+  overflow:hidden;flex:1;
+}
+.card-foot{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.card-src{
+  font-size:11px;color:var(--ink-3);display:flex;align-items:center;gap:4px;
+  margin-top:8px;padding-top:8px;border-top:1px solid var(--line-2);
+}
+
+/* 网页获取 */
+.web-panel{
+  position:fixed;inset:0;background:rgba(20,18,16,.34);z-index:100;
+  display:none;align-items:center;justify-content:center;padding:24px;
+  backdrop-filter:blur(2px);
+}
+.web-panel.on{display:flex}
+.web-box{
+  width:min(820px,100%);max-height:86vh;background:var(--surface);
+  border-radius:14px;box-shadow:var(--shadow-lg);display:flex;flex-direction:column;
+  overflow:hidden;
+}
+.web-head{
+  padding:18px 22px 14px;border-bottom:1px solid var(--line);flex-shrink:0;
+}
+.web-head h3{font-size:15px;font-weight:650;margin-bottom:12px}
+.web-input-row{display:flex;gap:8px}
+.web-input{
+  flex:1;padding:9px 13px;border-radius:var(--r-sm);border:1px solid var(--line);
+  background:var(--surface-2);font-size:13.5px;outline:none;
+}
+.web-input:focus{border-color:var(--accent-line);background:var(--surface)}
+.web-results{flex:1;overflow-y:auto;padding:14px 18px}
+.web-result{
+  padding:13px 14px;border-radius:var(--r-sm);border:1px solid var(--line-2);
+  margin-bottom:10px;transition:all var(--t);background:var(--surface-2);
+}
+.web-result:hover{border-color:var(--line);background:var(--surface)}
+.web-result-h{display:flex;gap:8px;align-items:flex-start;margin-bottom:6px}
+.web-result-t{font-size:13px;font-weight:600;flex:1;line-height:1.45}
+.web-result-u{font-size:11px;color:var(--ink-3);margin-bottom:7px;word-break:break-all}
+.web-result-p{
+  font-size:12px;line-height:1.65;color:var(--ink-2);margin-bottom:9px;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+}
+
+/* 标题行右侧的 Key 设置入口 */
+.web-head-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.web-head-top h3{margin-bottom:0}
+.web-gear{
+  display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;
+  border-radius:6px;border:1px solid var(--line-2);background:var(--surface-2);
+  color:var(--ink-3);font-size:11.5px;cursor:pointer;transition:all var(--t);
+  font-family:inherit;
+}
+.web-gear:hover{border-color:var(--accent-line);color:var(--accent);background:var(--surface)}
+.web-gear::before{
+  content:'';width:6px;height:6px;border-radius:50%;background:var(--line);
+  flex-shrink:0;
+}
+.web-gear.ok::before{background:var(--green)}
+.web-gear.warn::before{background:var(--amber)}
+
+/* 正文可编辑框：平时看着像正文，聚焦才显出是输入框 */
+.web-edit{
+  width:100%;box-sizing:border-box;display:block;font-family:inherit;
+  font-size:12.5px;line-height:1.75;color:var(--ink-2);
+  padding:11px;border-radius:8px;border:1px solid transparent;
+  background:var(--surface-2);resize:vertical;
+  min-height:110px;max-height:300px;outline:none;
+  margin-bottom:5px;transition:all var(--t);
+}
+.web-edit:hover{border-color:var(--line-2)}
+.web-edit:focus{border-color:var(--accent-line);background:var(--surface)}
+.web-len{
+  font-size:10.5px;color:var(--ink-3);margin-bottom:9px;
+  display:flex;gap:8px;align-items:center;
+}
+.web-len:empty{display:none}
+.web-len .dirty{color:var(--amber)}
+.web-edit{min-height:86px}
+
+/* 分类管理：标题行操作按钮 + 词条行末尾加号 + 新建分类 */
+.cat-block{margin-bottom:20px}
+.cat-head{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.cat-name{font-size:13px;font-weight:650}
+.cat-op{
+  display:inline-flex;align-items:center;justify-content:center;
+  height:20px;padding:0 7px;border-radius:5px;cursor:pointer;
+  border:1px solid var(--line-2);background:var(--surface-2);
+  color:var(--ink-2);font-size:10.5px;line-height:1;
+  transition:all var(--t);font-family:inherit;flex-shrink:0;
+}
+.cat-op:hover{
+  border-color:var(--accent);color:var(--accent);background:var(--accent-soft);
+}
+.cat-words{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tag-add-word{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:26px;height:24px;padding:0 8px;border-radius:20px;
+  border:1px dashed var(--line);background:transparent;color:var(--ink-3);
+  font-size:12px;line-height:1;cursor:pointer;transition:all var(--t);
+  font-family:inherit;
+}
+.tag-add-word:hover{
+  border-color:var(--accent);color:var(--accent);background:var(--accent-soft);
+}
+.cat-new{
+  display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 14px;
+  border-radius:8px;border:1px dashed var(--line);background:transparent;
+  color:var(--ink-2);font-size:12.5px;cursor:pointer;transition:all var(--t);
+  font-family:inherit;margin:4px 0 18px;
+}
+.cat-new:hover{
+  border-color:var(--accent);color:var(--accent);background:var(--accent-soft);
+}
+.cat-hint{font-size:11.5px;color:var(--ink-3);margin-bottom:10px}
+/* 拖拽改分类 */
+.tag-chip[draggable="true"]{cursor:grab}
+.tag-chip.dragging{opacity:.4;cursor:grabbing}
+.cat-block{border-radius:10px;transition:background var(--t),outline-color var(--t)}
+.cat-block.drop-on{
+  outline:2px dashed var(--accent);outline-offset:5px;
+  background:var(--accent-soft);
+}
+.cat-unc{opacity:.95}
+
+/* 标签：外壳固定 21px 高，文字可编辑，× 在框内 */
+.web-tags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.web-tag{
+  display:inline-flex;align-items:center;gap:1px;
+  height:21px;box-sizing:border-box;overflow:hidden;
+  padding:0 3px 0 8px;border-radius:20px;
+  font-size:10px;line-height:1;white-space:nowrap;
+  background:var(--surface-3);color:var(--ink-2);
+  border:1px solid var(--line-2);
+  transition:border-color var(--t),background var(--t);
+}
+.web-tag:hover{border-color:var(--accent-line)}
+.web-tag:focus-within{border-color:var(--accent);background:var(--surface)}
+.web-tag .t-txt{
+  outline:none;min-width:6px;padding:3px 1px;border-radius:3px;
+  cursor:text;max-width:220px;overflow:hidden;text-overflow:ellipsis;
+}
+.web-tag .t-txt:empty::before{content:'标签';color:var(--ink-3)}
+.web-tag .t-txt:focus{background:var(--accent-soft)}
+.web-tag .tag-x{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:13px;height:13px;border-radius:50%;flex-shrink:0;
+  font-size:11px;line-height:1;color:var(--ink-3);cursor:pointer;
+  user-select:none;transition:all var(--t);
+}
+.web-tag .tag-x:hover{background:var(--red);color:#fff}
+.tag-add{
+  width:19px;height:19px;padding:0;flex-shrink:0;cursor:pointer;
+  border-radius:50%;border:1px dashed var(--line);background:transparent;
+  color:var(--ink-3);font-size:12px;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:all var(--t);
+}
+.tag-add:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+
+/* 弹层 */
+.modal{
+  position:fixed;inset:0;background:rgba(20,18,16,.34);z-index:110;
+  display:none;align-items:center;justify-content:center;padding:24px;
+  backdrop-filter:blur(2px);
+}
+.modal.on{display:flex}
+.modal-box{
+  width:min(560px,100%);max-height:86vh;background:var(--surface);
+  border-radius:14px;box-shadow:var(--shadow-lg);overflow-y:auto;
+  padding:22px 24px;
+}
+.modal-box h3{font-size:16px;font-weight:650;margin-bottom:16px}
+.field{margin-bottom:13px}
+.field label{
+  display:block;font-size:12px;font-weight:560;color:var(--ink-2);margin-bottom:5px;
+}
+.field input,.field textarea,.field select{
+  width:100%;padding:8px 11px;border-radius:var(--r-sm);
+  border:1px solid var(--line);background:var(--surface-2);
+  font-size:13px;outline:none;transition:all var(--t);
+}
+.field input:focus,.field textarea:focus,.field select:focus{
+  border-color:var(--accent-line);background:var(--surface);
+}
+.field textarea{resize:vertical;line-height:1.7}
+.modal-actions{
+  display:flex;gap:8px;justify-content:flex-end;margin-top:18px;
+  padding-top:14px;border-top:1px solid var(--line-2);
+}
+
+/* 空状态 */
+.empty{
+  padding:52px 24px;text-align:center;color:var(--ink-3);
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+}
+.empty-icon{font-size:32px;opacity:.28;margin-bottom:4px}
+.empty b{font-size:14px;color:var(--ink-2);font-weight:600}
+.empty span{font-size:12.5px;line-height:1.7;max-width:340px}
+
+/* toast */
+#toast{
+  position:fixed;bottom:26px;left:50%;transform:translate(-50%,70px);
+  background:var(--ink);color:var(--bg);padding:10px 20px;border-radius:9px;
+  font-size:13px;font-weight:500;opacity:0;transition:all .25s;
+  z-index:200;pointer-events:none;box-shadow:var(--shadow-lg);
+  max-width:80vw;
+}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.bad{background:var(--red);color:#fff}
+
+/* diff */
+.diff-item{
+  border:1px solid var(--line-2);border-radius:var(--r-sm);margin:0 8px 8px;
+  overflow:hidden;background:var(--surface);
+}
+.diff-head{
+  padding:6px 11px;background:var(--surface-2);display:flex;gap:7px;
+  align-items:center;font-size:11px;color:var(--ink-3);
+  border-bottom:1px solid var(--line-2);
+}
+.diff-body{padding:10px 12px;font-size:12.5px;line-height:1.72}
+.diff-line{display:flex;gap:8px;padding:3px 0}
+.diff-line .mk{width:12px;flex-shrink:0;font-weight:700;font-size:12px;opacity:.7}
+.diff-line.del{background:var(--red-soft);border-radius:4px;padding:4px 7px;margin-bottom:3px}
+.diff-line.del .mk{color:var(--red)}
+.diff-line.add{background:var(--green-soft);border-radius:4px;padding:4px 7px}
+.diff-line.add .mk{color:var(--green)}
+.diff-line .tx{flex:1;word-break:break-word}
+.diff-line .tx ins{background:rgba(74,124,89,.24);text-decoration:none}
+.diff-line .tx del{background:rgba(168,65,46,.2);text-decoration:line-through}
+
+/* 标签输入 */
+.taginput{
+  display:flex;flex-wrap:wrap;gap:5px;padding:7px 9px;min-height:38px;
+  border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface-2);
+  align-items:center;
+}
+.taginput input{
+  flex:1;min-width:90px;border:none;background:none;outline:none;font-size:12.5px;
+  padding:2px;
+}
+
+.spin{
+  width:14px;height:14px;border:2px solid var(--line);
+  border-top-color:var(--accent);border-radius:50%;
+  animation:sp .7s linear infinite;display:inline-block;vertical-align:-2px;
+}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+.divider{height:1px;background:var(--line-2);margin:10px 0}
+.sec-label{
+  font-size:11px;font-weight:650;color:var(--ink-3);letter-spacing:.5px;
+  text-transform:uppercase;padding:12px 13px 6px;
+}
+
+/* ══════════ Markdown 编辑器（Live Preview 单栏） ══════════ */
+#editorWrap{
+  flex:1 1 auto;display:flex;flex-direction:column;
+  min-height:0;overflow:hidden;position:relative;
+}
+/* 工具栏 */
+.md-bar{
+  display:flex;align-items:center;gap:3px;padding:7px 16px;flex-wrap:wrap;
+  border-bottom:1px solid var(--line);background:var(--surface-2);flex-shrink:0;
+}
+.md-group{
+  display:flex;align-items:center;gap:2px;padding:2px;border-radius:7px;
+  background:var(--surface);border:1px solid var(--line-2);
+}
+.md-btn{
+  min-width:28px;height:26px;padding:0 7px;border-radius:5px;
+  display:inline-flex;align-items:center;justify-content:center;
+  color:var(--ink-2);font-size:12px;font-weight:600;
+  transition:all var(--t);line-height:1;
+}
+.md-btn:hover{background:var(--surface-3);color:var(--ink)}
+.md-btn:active{transform:translateY(.5px)}
+.md-btn.on{background:var(--accent);color:#fff;box-shadow:0 1px 3px rgba(180,83,58,.3)}
+.md-btn.on:hover{background:var(--accent-hover);color:#fff}
+.md-btn.wide{min-width:34px}
+.md-sep{width:1px;height:15px;background:var(--line);margin:0 3px;flex-shrink:0}
+.md-hint{
+  margin-left:auto;font-size:11px;color:var(--ink-4);white-space:nowrap;
+  display:flex;align-items:center;gap:5px;
+}
+.md-kbd{
+  display:inline-block;padding:1px 5px;border-radius:4px;
+  background:var(--surface);border:1px solid var(--line);
+  font-size:10px;color:var(--ink-3);
+}
+/* 编辑区 */
+#mdArea{
+  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+  background:var(--surface);cursor:text;
+}
+#mdInput{
+  outline:none;padding:36px 60px 140px;max-width:940px;margin:0 auto;
+  min-height:100%;
+  font-size:15.5px;line-height:1.95;color:var(--ink);
+  font-family:-apple-system,"SF Pro SC","PingFang SC","Hiragino Sans GB",sans-serif;
+  word-break:break-word;white-space:pre-wrap;
+  -webkit-font-smoothing:antialiased;caret-color:var(--accent);
+}
+#mdInput:empty::before{
+  content:attr(data-ph);color:var(--ink-4);pointer-events:none;
+  display:block;white-space:normal;
+}
+/* 状态栏贴底 */
+.edit-foot{
+  height:34px;padding:0 18px;display:flex;align-items:center;gap:12px;
+  border-top:1px solid var(--line);font-size:11.5px;color:var(--ink-3);
+  flex-shrink:0;background:var(--surface-2);font-variant-numeric:tabular-nums;
+}
+.edit-foot .ef-item{display:inline-flex;align-items:center;gap:4px}
+.edit-foot .ef-dot{width:3px;height:3px;border-radius:50%;background:var(--ink-4);opacity:.55}
+/* 块级渲染 */
+.md-line{min-height:1.95em;position:relative;transition:background .1s}
+/* 空白段：公文里段间靠缩进识别，源码换行只留半行高 */
+.md-line.p:empty{min-height:.62em;line-height:.62em}
+.md-line.p:empty.cur{min-height:1.95em;line-height:1.95em}
+.md-line.cur{background:var(--surface-2);border-radius:3px}
+.md-line.cur::before{
+  content:"";position:absolute;left:-13px;top:3px;bottom:3px;width:2px;
+  background:var(--accent);border-radius:2px;opacity:.5;
+}
+.md-line.h1{font-size:21px;font-weight:700;line-height:1.6;text-align:center;
+  margin:14px 0 18px;letter-spacing:.4px}
+.md-line.h2{font-size:16.5px;font-weight:650;line-height:1.7;margin:15px 0 5px}
+.md-line.h3{font-size:15.5px;font-weight:600;line-height:1.75;margin:11px 0 4px}
+.md-line.h4{font-size:15.5px;font-weight:600;line-height:1.8;margin:9px 0 3px}
+.md-line.p{text-indent:2em}
+.md-line.ul,.md-line.ol{text-indent:0;padding-left:2.1em}
+.md-line.ul::before{content:"·";position:absolute;left:1.05em;color:var(--ink-3);font-weight:700}
+.md-line.ol .md-num{position:absolute;left:.5em;color:var(--ink-3);font-size:.94em;
+  font-variant-numeric:tabular-nums}
+.md-line.quote{
+  text-indent:0;padding:5px 14px;margin:6px 0;
+  border-left:3px solid var(--accent-line);background:var(--accent-soft);
+  border-radius:0 5px 5px 0;color:var(--ink-2);font-size:15px;
+}
+.md-line.hr{border:none;border-top:1px solid var(--line-2);margin:18px 0;height:0;min-height:0}
+.md-line.cur.h1,.md-line.cur.h2,.md-line.cur.h3,.md-line.cur.h4{
+  font-size:15.5px;font-weight:400;text-align:left;letter-spacing:0;margin:0;
+}
+.md-line.cur.p{text-indent:0}
+.md-line.cur.ul,.md-line.cur.ol{padding-left:0}
+.md-line.cur.ul::before,.md-line.cur.ol .md-num{display:none}
+.md-line.cur.quote{border-left:none;background:var(--surface-2);padding:0;margin:0;
+  border-radius:3px;color:var(--ink)}
+.md-mark{color:var(--ink-4);font-weight:400;font-size:.92em;user-select:none;
+  font-family:"SF Mono",ui-monospace,Menlo,monospace}
+.md-line strong{font-weight:700}
+.md-line em{font-style:italic}
+.md-line code{background:var(--surface-3);padding:1px 5px;border-radius:3px;
+  font-family:"SF Mono",Menlo,monospace;font-size:.9em;color:var(--accent)}
+.md-line del{opacity:.55}
+/* 审校高亮 */
+mark.wl-mark{
+  background:transparent;color:inherit;padding:1px 1px;border-radius:3px;
+  box-shadow:inset 0 -2px 0 var(--amber);
+}
+mark.wl-mark.bad{
+  background:var(--amber-soft);box-shadow:inset 0 -2px 0 var(--amber);
+}
+mark.wl-mark.neg{
+  background:var(--red-soft);box-shadow:inset 0 -2px 0 var(--red);
+  color:var(--red);font-weight:600;
+}
+/* 选中浮条 */
+#mdFloat{position:fixed;display:none;z-index:90;background:var(--ink);
+  border-radius:8px;padding:3px;box-shadow:var(--shadow-lg);gap:1px}
+#mdFloat.on{display:flex}
+#mdFloat button{min-width:28px;height:26px;padding:0 7px;border-radius:5px;
+  color:#fff;font-size:12px;font-weight:600;transition:background var(--t);
+  display:flex;align-items:center;justify-content:center}
+#mdFloat button:hover{background:rgba(255,255,255,.16)}
+#mdFloat .fb-sep{width:1px;background:rgba(255,255,255,.2);margin:3px 2px}
+/* 斜杠菜单 */
+#mdSlash{position:fixed;display:none;z-index:95;background:var(--surface);
+  border:1px solid var(--line);border-radius:11px;width:268px;
+  box-shadow:var(--shadow-lg);max-height:324px;overflow-y:auto;padding:5px}
+#mdSlash.on{display:block}
+.sl-head{font-size:10.5px;color:var(--ink-4);padding:6px 9px 4px;
+  letter-spacing:.5px;text-transform:uppercase}
+.sl-item{display:flex;align-items:center;gap:9px;padding:7px 9px;
+  border-radius:7px;cursor:pointer;transition:background var(--t)}
+.sl-item:hover,.sl-item.on{background:var(--accent-soft)}
+.sl-icon{width:26px;height:26px;border-radius:6px;background:var(--surface-3);
+  display:flex;align-items:center;justify-content:center;font-size:12px;
+  flex-shrink:0;font-weight:700;color:var(--ink-2)}
+.sl-item.on .sl-icon{background:var(--accent);color:#fff}
+.sl-txt{flex:1;min-width:0}
+.sl-name{font-size:12.5px;font-weight:550;line-height:1.3}
+.sl-desc{font-size:10.5px;color:var(--ink-3);line-height:1.4;margin-top:1px}
+
+</style>
+</head>
+<body>
+
+<div id="top">
+  <div class="logo">
+    <div class="logo-mark">文</div>
+    公文写作台
+    <small>广州市体育局</small>
+  </div>
+  <nav class="nav">
+    <button class="nav-btn on" data-view="writer">拟写</button>
+    <button class="nav-btn" data-view="library">素材库</button>
+    <button class="nav-btn" data-view="legacy">旧稿</button>
+    <button class="nav-btn" data-view="lexicon">词表</button>
+    <button class="nav-btn" data-view="wordlib">校词库</button>
+  </nav>
+  <div class="top-right" id="topStats"></div>
+  <button class="icon-btn" id="themeBtn" title="切换日/夜">◐</button>
+</div>
+
+<div id="app">
+
+  <!-- ═════════ 拟写视图 ═════════ -->
+  <div class="view on" id="view-writer">
+    <aside id="sidebar">
+      <div class="side-head">
+        <h2>项目</h2>
+        <button class="btn sm ghost" style="margin-left:auto" onclick="newProject()">+ 新建</button>
+      </div>
+      <div class="side-search">
+        <input id="projFilter" placeholder="筛选项目…" oninput="renderProjects()">
+      </div>
+      <div class="list" id="projList"></div>
+    </aside>
+
+    <main id="main">
+      <div class="main-head">
+        <select id="docSwitch" class="btn" style="display:none;max-width:190px;padding:5px 8px"
+                onchange="switchDoc(this.value)"></select>
+        <div class="main-title" id="docTitle">未选择项目</div>
+        <button class="btn sm ghost" id="delDocBtn" style="display:none"
+                onclick="delDoc()">删稿</button>
+        <button class="btn sm" onclick="saveVersion()">保存版本</button>
+        <button class="btn sm" onclick="exportMd()">md</button>
+        <button class="btn sm" onclick="exportDocx()">docx</button>
+        <button class="btn sm ghost" id="packBtn" onclick="exportPack()">素材包</button>
+      </div>
+      <div id="editorWrap">
+        <div class="md-bar">
+          <div class="md-group">
+            <button class="md-btn" data-cmd="h1" title="一级标题  Ctrl+1">H1</button>
+            <button class="md-btn" data-cmd="h2" title="二级标题  Ctrl+2">H2</button>
+            <button class="md-btn" data-cmd="h3" title="三级标题  Ctrl+3">H3</button>
+          </div>
+          <span class="md-sep"></span>
+          <div class="md-group">
+            <button class="md-btn" data-cmd="bold" title="加粗  Ctrl+B"><b>B</b></button>
+            <button class="md-btn" data-cmd="italic" title="斜体  Ctrl+I"><i>I</i></button>
+            <button class="md-btn" data-cmd="strike" title="删除线"><s>S</s></button>
+          </div>
+          <span class="md-sep"></span>
+          <div class="md-group">
+            <button class="md-btn wide" data-cmd="ul" title="无序列表">•—</button>
+            <button class="md-btn wide" data-cmd="ol" title="有序列表">1.</button>
+            <button class="md-btn" data-cmd="quote" title="引用">❝</button>
+            <button class="md-btn" data-cmd="hr" title="分割线">─</button>
+          </div>
+          <span class="md-hint">
+            <span class="md-kbd">/</span> 命令
+            <span class="md-kbd">Ctrl+B</span> 加粗
+            <span class="md-kbd">Tab</span> 缩进
+          </span>
+        </div>
+        <div id="mdArea">
+          <div id="mdInput" contenteditable="true" spellcheck="false"
+            data-ph="选择左侧项目开始写作。输入 / 唤出命令，选中文字浮出格式条…"></div>
+        </div>
+        <div class="edit-foot">
+          <span class="ef-item" id="footCount">0 字</span>
+          <span class="ef-dot"></span>
+          <span class="ef-item" id="footVer">—</span>
+          <span class="ef-dot"></span>
+          <span class="ef-item" id="footConf"></span>
+          <span class="ef-item" id="footSel" style="color:var(--accent)"></span>
+          <span class="ef-item" id="footWarn"></span>
+          <span class="ef-item" style="margin-left:auto" id="footSave"></span>
+        </div>
+      </div>
+    </main>
+
+    <aside id="rail">
+      <div class="rail-tabs">
+        <button class="rail-tab on" data-rail="mat">素材 <span class="chip" id="matCnt" style="font-size:10px;padding:1px 6px">0</span></button>
+        <button class="rail-tab" data-rail="ver">版本 <span class="chip" id="verCnt" style="font-size:10px;padding:1px 6px">0</span></button>
+      </div>
+      <div class="rail-body on" id="rail-mat"></div>
+      <div class="rail-body" id="rail-ver"></div>
+    </aside>
+  </div>
+
+  <!-- ═════════ 素材库视图 ═════════ -->
+  <div class="view" id="view-library">
+    <div class="lib-wrap">
+      <div class="lib-toolbar">
+        <input class="lib-search" id="libSearch" placeholder="搜索素材内容…"
+               onkeydown="if(event.key==='Enter')loadSnippets()">
+        <select class="btn" id="libKind" onchange="loadSnippets()" style="padding:8px 11px">
+          <option value="">全部来源</option>
+          <option value="web">网页获取</option>
+          <option value="manual">手工录入</option>
+          <option value="file">文件导入</option>
+        </select>
+        <button class="btn" onclick="loadSnippets()">搜索</button>
+        <button class="btn pri" onclick="openWebFetch()">◈ 网页获取</button>
+        <button class="btn" onclick="newSnippet()">+ 手写一条</button>
+        <button class="btn ghost" onclick="bulkAutotag()">自动补标</button>
+      </div>
+      <div class="tagbar" id="tagBar"></div>
+      <div class="lib-grid" id="libGrid"></div>
+    </div>
+  </div>
+
+  <!-- ═════════ 词表视图 ═════════ -->
+  <div class="view" id="view-lexicon">
+    <div class="lib-wrap">
+      <div class="lib-toolbar">
+        <input class="lib-search" id="lexSearch" placeholder="筛选词…"
+               oninput="renderLexicon()">
+        <select class="btn" id="lexCatFilter" onchange="renderLexicon()"
+                style="padding:8px 11px"><option value="">全部分类</option></select>
+        <button class="btn pri" onclick="addLexWords()">+ 加词</button>
+        <button class="btn" onclick="exportLex()">导出备份</button>
+        <button class="btn" onclick="importLex('merge')">导入</button>
+        <button class="btn" onclick="importLex('replace')" title="清空整张词表，再用备份文件重建">还原备份</button>
+      </div>
+      <div style="padding:14px 22px;background:var(--surface);border-bottom:1px solid var(--line);flex-shrink:0">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span style="font-size:12px;color:var(--ink-3);flex-shrink:0">试打标：</span>
+          <input class="lib-search" id="lexTest" style="flex:1;min-width:220px"
+                 placeholder="粘一段文字，看会打出什么标签…"
+                 onkeydown="if(event.key==='Enter')testLexicon()">
+          <button class="btn sm" onclick="testLexicon()">试一试</button>
+        </div>
+        <div id="lexTestOut" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+      <div id="lexBody" style="flex:1;overflow-y:auto;padding:16px 22px"></div>
+    </div>
+  </div>
+
+  <!-- ═════════ 正负词库视图 ═════════ -->
+  <div class="view" id="view-wordlib">
+    <div class="lib-wrap">
+      <div class="lib-toolbar">
+        <input class="lib-search" id="wlSearch" placeholder="搜词…"
+               oninput="renderWordlib()">
+        <select class="btn" id="wlKind" onchange="renderWordlib()" style="padding:8px 11px">
+          <option value="">全部</option>
+          <option value="pos">正词</option>
+          <option value="neg">负词</option>
+        </select>
+        <span id="wlStat" style="font-size:12px;color:var(--ink-3)"></span>
+        <button class="btn pri" onclick="addWord()">+ 加词</button>
+        <button class="btn" onclick="exportWordlib()">导出备份</button>
+        <button class="btn" onclick="importWordlib('merge')">导入</button>
+        <button class="btn" onclick="importWordlib('replace')" title="清空正负词库，再用备份文件重建">还原备份</button>
+      </div>
+      <div style="padding:14px 22px;background:var(--surface);border-bottom:1px solid var(--line);flex-shrink:0">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span style="font-size:12px;color:var(--ink-3);flex-shrink:0">试校验：</span>
+          <input class="lib-search" id="wlTest" style="flex:1;min-width:220px"
+                 placeholder="粘一段公文，看会检出错字/负词…"
+                 onkeydown="if(event.key==='Enter')testWords()">
+          <button class="btn sm" onclick="testWords()">校验</button>
+        </div>
+        <div id="wlTestOut" style="margin-top:9px;font-size:12.5px;line-height:1.9"></div>
+      </div>
+      <div id="wlBody" style="flex:1;overflow-y:auto;padding:16px 22px"></div>
+    </div>
+  </div>
+
+  <!-- ═════════ 旧稿视图 ═════════ -->
+  <div class="view" id="view-legacy">
+    <div class="lib-wrap">
+      <div class="lib-toolbar">
+        <input class="lib-search" id="legacyQ" placeholder="全文检索旧稿（正文/文件名）…"
+               onkeydown="if(event.key==='Enter')legacySearch()">
+        <button class="btn" onclick="legacySearch()">搜索</button>
+        <button class="btn ghost" onclick="loadLegacyProjects()">看项目目录</button>
+      </div>
+      <div class="lib-grid" id="legacyGrid" style="grid-template-columns:1fr"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 网页获取面板 -->
+<div class="web-panel" id="webPanel" onclick="if(event.target.id==='webPanel')closeWebFetch()">
+  <div class="web-box">
+    <div class="web-head">
+      <div class="web-head-top">
+        <h3>网页获取 · DeepSeek</h3>
+        <button class="web-gear" id="webKeyBtn" onclick="openKeySetting()"
+                title="设置 DeepSeek API Key">⚙ Key</button>
+      </div>
+      <div class="web-input-row">
+        <input class="web-input" id="webQ" placeholder="搜什么？如：2026广州马拉松 赛事经济"
+               onkeydown="if(event.key==='Enter')doWebSearch()">
+        <button class="btn pri" onclick="doWebSearch()">搜索并取正文</button>
+      </div>
+      <div class="web-input-row" style="margin-top:8px">
+        <input class="web-input" id="webUrl" placeholder="或直接粘贴链接：https://tyj.gz.gov.cn/…"
+               onkeydown="if(event.key==='Enter')doFetchUrl()">
+        <button class="btn" onclick="doFetchUrl()">按链接取正文</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--ink-3);margin-top:8px" id="webHint">
+        正文和标签都能直接改，确认无误再存入素材库
+      </div>
+    </div>
+    <div class="web-results" id="webResults">
+      <div class="empty">
+        <div class="empty-icon">◈</div>
+        <b>输入关键词开始</b>
+        <span>DeepSeek 网页搜索会直接带回正文，右侧标注权威度高低</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal" onclick="if(event.target.id==='modal')closeModal()">
+  <div class="modal-box" id="modalBox"></div>
+</div>
+<div id="mdFloat"></div>
+<div id="mdSlash"></div>
+<div id="toast"></div>
+
+<script>
+/* ═════════ 状态 ═════════ */
+const S = {
+  projects:[], cur:null, proj:null, docs:[], doc:null,
+  versions:[], ver:null, materials:[], conflicts:[],
+  snippets:[], tags:[], activeTag:'', railTab:'mat', meta:{},
+  lexicon:[], lexCats:{},
+};
+
+/* ═════════ 工具 ═════════ */
+const $ = id => document.getElementById(id);
+const esc = s => (s==null?'':String(s)).replace(/[&<>"]/g,
+  c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function toast(msg, bad){
+  const t=$('toast'); t.textContent=msg;
+  t.className = 'on'+(bad?' bad':'');
+  clearTimeout(t._h); t._h=setTimeout(()=>t.className='',2600);
+}
+async function api(path, opt){
+  const r = await fetch(path, opt);
+  let j;
+  try{ j = await r.json() }catch(e){ j={ok:false,error:'响应解析失败'} }
+  if(!j.ok && j.error) toast(j.error, true);
+  return j;
+}
+const jpost = (path, data) => api(path,{
+  method:'POST', headers:{'Content-Type':'application/json'},
+  body:JSON.stringify(data||{})});
+const jput = (path, data) => api(path,{
+  method:'PUT', headers:{'Content-Type':'application/json'},
+  body:JSON.stringify(data||{})});
+
+function openModal(html){ $('modalBox').innerHTML=html; $('modal').classList.add('on'); }
+function closeModal(){ $('modal').classList.remove('on'); }
+
+/* ═════════ 日/夜 ═════════ */
+function applyTheme(t){
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('station-theme', t);
+  $('themeBtn').textContent = t==='dark' ? '☀' : '◐';
+  $('themeBtn').title = t==='dark' ? '切到日间' : '切到夜间';
+}
+$('themeBtn').onclick = ()=>{
+  applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+};
+(function(){
+  const saved = localStorage.getItem('station-theme');
+  let sys = false;
+  try{
+    sys = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }catch(e){}
+  applyTheme(saved || (sys?'dark':'light'));
+})();
+
+/* ═════════ 视图切换 ═════════ */
+document.querySelectorAll('.nav-btn').forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('on'));
+    document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    $('view-'+b.dataset.view).classList.add('on');
+    if(b.dataset.view==='library') loadSnippets();
+    if(b.dataset.view==='legacy') loadLegacyProjects();
+    if(b.dataset.view==='lexicon') loadLexicon();
+    if(b.dataset.view==='wordlib') loadWordlib();
+  };
+});
+
+/* ═════════ 右栏标签 ═════════ */
+document.querySelectorAll('.rail-tab').forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll('.rail-tab').forEach(x=>x.classList.remove('on'));
+    document.querySelectorAll('.rail-body').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    S.railTab = b.dataset.rail;
+    $('rail-'+b.dataset.rail).classList.add('on');
+  };
+});
+
+
+/* ══════════════════════════════════════════════════
+   Markdown 编辑器
+   · 实时预览（跟随源码，按行渲染）
+   · 格式工具栏（按钮 + Ctrl 快捷键）
+   · 选中文字浮出格式条
+   · 斜杠命令
+   ══════════════════════════════════════════════════ */
+const MD = (()=>{
+  /* ────────────────────────────────────────────────
+     行级 Live Preview 模型
+     · 内部状态：lines[]（每行原始 md）、curLine（光标所在行号）
+     · 渲染：非当前行替换成排版后的 DOM，当前行显示原始 md 源码
+     · 光标始终落在 #mdInput 内，用 offset 定位
+     ──────────────────────────────────────────────── */
+  let lines = [''];
+  let curLine = 0;
+  let curOff = 0;          // 光标在当前行纯文本里的字符偏移
+  let legacy = false;
+  let composing = false;
+  let lastPaintedLine = -2;
+  let WL_HITS = [];   // [{line, col, len, kind, why}]
+
+  const box = () => $('mdInput');
+  const area = () => $('mdArea');
+
+  /* ── 行内解析：返回 HTML ── */
+  function inlineHtml(s){
+    let h = esc(s);
+    h = h.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+    h = h.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    h = h.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+    h = h.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+    return h;
+  }
+
+  /* ── 解析单行 → {type, indent, marker, num, text} ── */
+  function parseLine(raw){
+    const line = raw.replace(/\s+$/,'');
+    let m;
+    if(!line.trim()) return {type:'p', text:'', blank:true};
+    if(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line))
+      return {type:'hr', text:''};
+    if(m = line.match(/^(#{1,6})\s+(.*)$/))
+      return {type:'h'+Math.min(m[1].length,4), text:m[2], marker:m[1]+' '};
+    if(m = line.match(/^(\s*)>\s?(.*)$/))
+      return {type:'quote', indent:m[1], marker:'> ', text:m[2]};
+    // 列表标记后可以没空格（刚敲完 - 还没输入内容时也要认出来）
+    if(m = line.match(/^(\s*)([-*+])(?:\s+(.*)|\s*)$/))
+      return {type:'ul', indent:m[1], marker:m[2]+' ', text:m[3]||''};
+    if(m = line.match(/^(\s*)(\d+)[.)](?:\s+(.*)|\s*)$/))
+      return {type:'ol', indent:m[1], marker:m[2]+'. ', num:m[2], text:m[3]||''};
+    return {type:'p', text:line};
+  }
+
+  /* ── 渲染整篇 ── */
+  function paint(){
+    const el = box();
+    // 保存滚动位置
+    const sc = area().scrollTop;
+    const frag = document.createDocumentFragment();
+
+    lines.forEach((raw, i)=>{
+      const p = parseLine(raw);
+      const isCur = (i === curLine) && curLine >= 0;
+      const d = document.createElement('div');
+      d.className = 'md-line ' + p.type + (isCur ? ' cur' : '');
+      d.dataset.i = i;
+
+      if(isCur){
+        // 当前行：显示原文，标记符号变淡
+        if(p.marker){
+          const mk = document.createElement('span');
+          mk.className = 'md-mark';
+          mk.textContent = (p.indent||'') + p.marker;
+          d.appendChild(mk);
+        }
+        d.appendChild(document.createTextNode(p.text));
+        if(!p.text && p.type === 'p') d.appendChild(document.createTextNode(''));
+      } else if(p.type === 'hr'){
+        // 空 div 靠 CSS 画线
+      } else if(p.type === 'ol'){
+        const num = document.createElement('span');
+        num.className = 'md-num';
+        num.textContent = p.num + '.';
+        d.appendChild(num);
+        d.appendChild(markedFragment(p.text, i));
+      } else {
+        d.appendChild(markedFragment(p.text, i));
+      }
+      frag.appendChild(d);
+    });
+
+    el.innerHTML = '';
+    el.appendChild(frag);
+    area().scrollTop = sc;
+  }
+
+  /* ── 把 DOM 光标位置换算成 (行号, 行内偏移) ── */
+  function readCaret(){
+    const sel = window.getSelection();
+    if(!sel.rangeCount) return;
+    const r = sel.getRangeAt(0);
+    const node = r.startContainer;
+    let lineEl = node.nodeType === 1 ? node : node.parentElement;
+    lineEl = lineEl && lineEl.closest ? lineEl.closest('.md-line') : null;
+    if(!lineEl) return;
+    curLine = +lineEl.dataset.i;
+
+    // 当前行渲染时是「标记 + 文本」，偏移只算文本部分
+    const p = parseLine(lines[curLine] || '');
+    const markerLen = (p.marker ? (p.indent||'').length + p.marker.length : 0);
+    const full = lineEl.textContent || '';
+    let off = r.startOffset;
+    // 若光标在文本节点里，累加前面节点的长度
+    if(node.nodeType === 3 && node !== lineEl){
+      let acc = 0, cur = node;
+      while(cur && cur !== lineEl){
+        if(cur.previousSibling){
+          let sib = cur.previousSibling;
+          acc += (sib.textContent||'').length;
+          cur = sib;
+        } else { cur = cur.parentElement; }
+      }
+      off = acc + r.startOffset;
+    } else if(node.nodeType === 1){
+      off = 0;
+      for(let i=0;i<r.startOffset && i<node.childNodes.length;i++)
+        off += (node.childNodes[i].textContent||'').length;
+    }
+    curOff = Math.max(0, off - markerLen);
+  }
+
+  /* ── 从 DOM 收回全部文本（当前行取原文） ── */
+  function readAll(){
+    const el = box();
+    const out = [];
+    el.querySelectorAll('.md-line').forEach((d, i)=>{
+      if(i === curLine) out.push(lines[curLine] !== undefined ? lines[curLine] : '');
+      else {
+        // 还原该行的 md 原文：直接用 lines（渲染不会丢原文）
+        out.push(lines[i] !== undefined ? lines[i] : '');
+      }
+    });
+    return out;
+  }
+
+  /* ── 主流程：DOM 变了 → 同步文本 → 重绘 → 复位光标 ── */
+
+
+  /* ── 审校高亮 ──
+     只对「已渲染」的行做高亮；当前行保持纯源码，避免 mark 标签
+     干扰用户正在编辑的文本（光标定位会乱）。 */
+  function markedFragment(text, lineIdx){
+    const frag = document.createDocumentFragment();
+    const spans = (WL_HITS || []).filter(h=>h.line === lineIdx);
+    if(!spans.length){
+      frag.appendChild(htmlToNodes(inlineHtml(text)));
+      return frag;
+    }
+    let pos = 0;
+    spans.sort((a,b)=>a.col-b.col).forEach(h=>{
+      if(h.col > pos){
+        frag.appendChild(htmlToNodes(inlineHtml(text.slice(pos, h.col))));
+      }
+      const mk = document.createElement('mark');
+      mk.className = 'wl-mark ' + (h.kind === 'neg' ? 'neg' : 'bad');
+      mk.textContent = text.slice(h.col, h.col + h.len);
+      mk.title = h.why;
+      frag.appendChild(mk);
+      pos = h.col + h.len;
+    });
+    if(pos < text.length){
+      frag.appendChild(htmlToNodes(inlineHtml(text.slice(pos))));
+    }
+    return frag;
+  }
+
+  function htmlToNodes(html){
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    return t.content;
+  }
+
+  /* 一行「渲染后应有的可见文本」 */
+  function plainOf(p){
+    if(p.type === 'hr') return '';
+    return p.text || '';
+  }
+
+  /* 把用户改动过的 DOM 文本套回原 md 行：保留前缀标记 */
+  function applyDomText(raw, p, domText){
+    if(p.marker){
+      const prefix = (p.indent || '') + p.marker;
+      return prefix + domText;
+    }
+    return domText;
+  }
+
+  function sync(){
+    if(composing) return;
+    const el = box();
+    const nodes = [...el.querySelectorAll('.md-line')];
+
+    // 从 DOM 还原每一行。
+    // 关键：不能对非当前行无脑用旧值——用户可能在任意一行直接打字/删除，
+    // 若用旧值覆盖，输入就被丢掉，表现为「打字没反应」。
+    // 做法：把 DOM 文本与该行「渲染后应有的纯文本」比对，
+    // 不一致说明该行被改动过，以 DOM 为准。
+    const next = [];
+    nodes.forEach((d, i)=>{
+      const raw = lines[i];
+      const domText = (d.textContent || '').replace(/\u00a0/g, ' ');
+      if(i === curLine){
+        next.push(domText);                     // 当前行本来就是源码
+        return;
+      }
+      if(raw === undefined){
+        next.push(domText);                     // 新增行
+        return;
+      }
+      const p = parseLine(raw);
+      const rendered = plainOf(p);              // 该行渲染后应有的可见文本
+      if(domText !== rendered){
+        // DOM 被改过：把改动套回原行
+        next.push(applyDomText(raw, p, domText));
+      } else {
+        next.push(raw);
+      }
+    });
+    lines = next;
+
+    if(curLine >= lines.length) curLine = lines.length - 1;
+
+    paint();
+    restoreCaret();
+    updateCount();
+    updateFmtState();
+    onEdit();
+  }
+
+  /* ── 光标复位到 (curLine, curOff) ── */
+  function restoreCaret(keepSel){
+    if(curLine < 0) return;
+    const el = box();
+    const d = el.querySelector(`.md-line[data-i="${curLine}"]`);
+    if(!d) return;
+    const p = parseLine(lines[curLine] || '');
+    const want = curOff + (p.marker ? (p.indent||'').length + p.marker.length : 0);
+
+    // 在文本节点里找偏移
+    const walker = document.createTreeWalker(d, NodeFilter.SHOW_TEXT, null);
+    let acc = 0, target = null, toff = 0;
+    let n;
+    while((n = walker.nextNode())){
+      const len = n.textContent.length;
+      if(acc + len >= want){ target = n; toff = want - acc; break; }
+      acc += len;
+    }
+    if(!target){
+      // 落到行尾
+      const last = d.lastChild;
+      if(last && last.nodeType === 3){ target = last; toff = last.textContent.length; }
+      else { target = d; toff = d.childNodes.length; }
+    }
+    try{
+      const r = document.createRange();
+      if(target.nodeType === 3) r.setStart(target, Math.min(toff, target.textContent.length));
+      else r.setStart(target, Math.min(toff, target.childNodes.length));
+      r.collapse(true);
+      const sel = window.getSelection();
+      sel.removeAllRanges(); sel.addRange(r);
+    }catch(e){}
+  }
+
+  /* ── 数值/状态 ── */
+  function plainLen(md){
+    return (md||'')
+      .replace(/^#{1,6}\s+/gm,'').replace(/^\s*[-*+]\s+/gm,'')
+      .replace(/^\s*\d+[.)]\s+/gm,'').replace(/^\s*>\s?/gm,'')
+      .replace(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/gm,'')
+      .replace(/\*\*(.+?)\*\*/g,'$1').replace(/~~([^~\n]+)~~/g,'$1')
+      .replace(/`([^`\n]+)`/g,'$1')
+      .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g,'$1$2')
+      .replace(/\n/g,'').length;
+  }
+  function updateCount(){
+    $('footCount').textContent = plainLen(lines.join('\n')) + ' 字';
+  }
+  function updateFmtState(){
+    if(curLine < 0){
+      document.querySelectorAll('.md-btn[data-cmd]').forEach(b=>b.classList.remove('on'));
+      return;
+    }
+    const p = parseLine(lines[curLine] || '');
+    const map = {h1:'h1',h2:'h2',h3:'h3',ul:'ul',ol:'ol',quote:'quote'};
+    document.querySelectorAll('.md-btn[data-cmd]').forEach(b=>{
+      b.classList.toggle('on', map[b.dataset.cmd] === p.type);
+    });
+  }
+
+  /* ── 编辑命令：直接改 lines 再重绘 ── */
+  function togglePrefix(prefix){
+    if(curLine < 0){ curLine = lines.length - 1; curOff = (lines[curLine]||'').length; }
+    const p = parseLine(lines[curLine] || '');
+    const cur = lines[curLine] || '';
+    const body = p.text !== undefined ? p.text : cur;
+    if(p.marker && cur.trimStart().startsWith(prefix.trim())){
+      // 同类型 → 去掉
+      lines[curLine] = (p.indent||'') + body;
+      curOff = Math.max(0, curOff - ((p.indent||'').length + p.marker.length));
+    } else {
+      // 换类型：先剥旧标记
+      const base = p.marker ? (p.indent||'') + body : cur;
+      lines[curLine] = prefix + base.replace(/^(\s*)/, (m0,sp)=>sp||'');
+      curOff += prefix.length;
+    }
+    curLine = curLine; paint(); restoreCaret(); updateCount(); updateFmtState(); onEdit();
+  }
+
+  function wrapSel(before, after){
+    if(curLine < 0){ curLine = lines.length - 1; curOff = (lines[curLine]||'').length; }
+    const p = parseLine(lines[curLine] || '');
+    const body = p.text !== undefined ? p.text : (lines[curLine]||'');
+    const s = Math.min(curOff, body.length), e = Math.min(curOff, body.length);
+    const selText = body.slice(s, e);
+    if(s === e){
+      // 无选区：插入占位并选中
+      const ph = '加粗文字';
+      lines[curLine] = (p.marker ? (p.indent||'')+p.marker : '') +
+        body.slice(0,s) + before + ph + after + body.slice(s);
+      curOff = s + before.length + ph.length;
+      paint(); restoreCaret(); onEdit();
+      return;
+    }
+    lines[curLine] = (p.marker ? (p.indent||'')+p.marker : '') +
+      body.slice(0,s) + before + selText + after + body.slice(e);
+    curOff = s + before.length + selText.length + after.length;
+    paint(); restoreCaret(); updateCount(); onEdit();
+  }
+
+  function exec(cmd){
+    const p = parseLine(lines[curLine] || '');
+    switch(cmd){
+      case 'h1': togglePrefix('# '); break;
+      case 'h2': togglePrefix('## '); break;
+      case 'h3': togglePrefix('### '); break;
+      case 'ul': togglePrefix('- '); break;
+      case 'ol': togglePrefix('1. '); break;
+      case 'quote': togglePrefix('> '); break;
+      case 'hr': {
+        lines.splice(curLine, 0, '---');
+        curLine += 1;
+        if(lines[curLine] === undefined) lines[curLine] = '';
+        curOff = 0;
+        paint(); restoreCaret(); updateCount(); onEdit(); break;
+      }
+      case 'bold': wrapSel('**','**'); break;
+      case 'italic': wrapSel('*','*'); break;
+      case 'strike': wrapSel('~~','~~'); break;
+      case 'clear': {
+        lines[curLine] = (p.marker ? (p.indent||'')+p.marker : '') +
+          (p.text||'').replace(/\*\*(.+?)\*\*/g,'$1').replace(/~~([^~\n]+)~~/g,'$1')
+            .replace(/`([^`\n]+)`/g,'$1').replace(/\*([^*\n]+)\*/g,'$1');
+        paint(); restoreCaret(); updateCount(); onEdit(); break;
+      }
+    }
+    closeSlash();
+  }
+
+  /* ── 选中悬浮条 ── */
+  function selInfo(){
+    const sel = window.getSelection();
+    if(!sel.rangeCount || sel.isCollapsed) return null;
+    const r = sel.getRangeAt(0);
+    if(!box().contains(r.commonAncestorContainer)) return null;
+    let a = r.startContainer, b = r.endContainer;
+    let la = (a.nodeType===1?a:a.parentElement).closest('.md-line');
+    if(!la || +la.dataset.i !== curLine) return null;
+    const p = parseLine(lines[curLine]||'');
+    const mk = p.marker ? (p.indent||'').length + p.marker.length : 0;
+    const pre = document.createRange();
+    pre.selectNodeContents(la);
+    pre.setEnd(r.startContainer, r.startOffset);
+    const cs = pre.toString().length - mk;
+    const ce = cs + r.toString().length;
+    return {s: Math.max(0,cs), e: Math.max(0,ce), rect: r.getBoundingClientRect()};
+  }
+
+  function showFloat(){
+    const info = selInfo();
+    const f = $('mdFloat');
+    if(!info){ f.classList.remove('on'); return; }
+    f.innerHTML = `
+      <button data-fc="bold" title="加粗"><b>B</b></button>
+      <button data-fc="italic" title="斜体"><i>I</i></button>
+      <button data-fc="strike" title="删除线"><s>S</s></button>
+      <span class="fb-sep"></span>
+      <button data-fc="h2" title="二级标题">H2</button>
+      <button data-fc="quote" title="引用">❝</button>
+      <span class="fb-sep"></span>
+      <button data-fc="clear" title="清除格式">✕</button>`;
+    const w = 250;
+    f.style.left = Math.max(8, Math.min(
+      info.rect.left + info.rect.width/2 - w/2, window.innerWidth - w - 8)) + 'px';
+    f.style.top = Math.max(8, info.rect.top - 42) + 'px';
+    f.classList.add('on');
+  }
+
+  /* ── 斜杠命令 ── */
+  const SLASH = [
+    {id:'h1', icon:'H1', name:'一级标题', desc:'文章大标题', kw:'h1 标题 大'},
+    {id:'h2', icon:'H2', name:'二级标题', desc:'一、二、三 板块', kw:'h2 标题 二级'},
+    {id:'h3', icon:'H3', name:'三级标题', desc:'（一）（二）小节', kw:'h3 标题 三级'},
+    {id:'bold', icon:'B', name:'加粗', desc:'突出关键表述', kw:'bold 粗 强调'},
+    {id:'italic', icon:'I', name:'斜体', desc:'轻强调', kw:'italic 斜'},
+    {id:'ul', icon:'•', name:'无序列表', desc:'并列要点', kw:'list ul 列表 无序'},
+    {id:'ol', icon:'1.', name:'有序列表', desc:'一是二是三是', kw:'list ol 列表 有序 编号'},
+    {id:'quote', icon:'❝', name:'引用', desc:'引述上级要求', kw:'quote 引用'},
+    {id:'hr', icon:'—', name:'分割线', desc:'分隔板块', kw:'hr 分割 线'},
+  ];
+  let slashOpen=false, slashItems=[], slashIdx=0, slashAt=-1;
+
+  function openSlash(){
+    const p = parseLine(lines[curLine]||'');
+    const body = p.text !== undefined ? p.text : '';
+    if(p.marker || body !== '/') return;     // 只在空行打 / 时触发
+    slashAt = curLine;
+    slashOpen = true; slashIdx = 0;
+    renderSlash('');
+    const d = box().querySelector(`.md-line[data-i="${curLine}"]`);
+    const r = d ? d.getBoundingClientRect() : {left:200, top:200, width:0};
+    const sk = $('mdSlash');
+    sk.style.left = Math.min(r.left, window.innerWidth-290) + 'px';
+    sk.style.top = Math.min(r.bottom + 4, window.innerHeight-340) + 'px';
+    sk.classList.add('on');
+  }
+  function renderSlash(q){
+    q = (q||'').toLowerCase().trim();
+    slashItems = SLASH.filter(it=>!q || it.name.includes(q) ||
+      it.kw.toLowerCase().includes(q) || it.id.includes(q));
+    if(!slashItems.length) slashItems = SLASH;
+    slashIdx = Math.min(slashIdx, slashItems.length-1);
+    $('mdSlash').innerHTML = `<div class="sl-head">插入</div>` +
+      slashItems.map((it,i)=>`
+        <div class="sl-item ${i===slashIdx?'on':''}" data-sl="${it.id}">
+          <div class="sl-icon">${it.icon}</div>
+          <div class="sl-txt"><div class="sl-name">${it.name}</div>
+            <div class="sl-desc">${it.desc}</div></div>
+        </div>`).join('');
+    $('mdSlash').querySelectorAll('.sl-item').forEach(el=>{
+      el.onclick = ()=>pickSlash(el.dataset.sl);
+    });
+  }
+  function pickSlash(id){
+    closeSlash();
+    if(slashAt >= 0){ lines[slashAt] = ''; curLine = slashAt; curOff = 0;
+      paint(); restoreCaret(); }
+    exec(id);
+  }
+  function closeSlash(){ slashOpen=false; $('mdSlash').classList.remove('on'); }
+
+  /* ── 事件 ── */
+  function bind(){
+    const el = box();
+
+    el.addEventListener('beforeinput', ev=>{
+      if(ev.inputType === 'insertParagraph' || ev.inputType === 'insertLineBreak'){
+        // 回车：自己处理换行与列表续行
+        ev.preventDefault();
+        const p = parseLine(lines[curLine]||'');
+        const body = p.text !== undefined ? p.text : '';
+        const before = body.slice(0, curOff);
+        const after = body.slice(curOff);
+        const prefixRaw = p.marker ? (p.indent||'') + p.marker : '';
+
+        // 空列表项回车 → 退出列表
+        if((p.type==='ul'||p.type==='ol') && !body.trim()){
+          lines[curLine] = '';
+          curOff = 0;
+          paint(); restoreCaret(); updateCount(); onEdit(); return;
+        }
+        lines[curLine] = prefixRaw + before;
+        let nextPrefix = '';
+        if(p.type==='ul') nextPrefix = (p.indent||'') + p.marker;
+        else if(p.type==='ol') nextPrefix = (p.indent||'') + (parseInt(p.num)+1) + '. ';
+        lines.splice(curLine+1, 0, nextPrefix + after);
+        curLine += 1;
+        curOff = after.length;
+        paint(); restoreCaret(); updateCount(); updateFmtState(); onEdit();
+        return;
+      }
+      if(ev.inputType === 'historyUndo'){ /* 交给浏览器 */ }
+    });
+
+    el.addEventListener('input', ev=>{
+      if(composing) return;
+      readCaret();
+      sync();
+
+      // 斜杠命令：整行只有 / 或 /xxx 时唤出/过滤
+      const body = (parseLine(lines[curLine]||'').text || '');
+      if(body.startsWith('/')){
+        if(!slashOpen){
+          slashAt = curLine; slashOpen = true; slashIdx = 0;
+          const d = box().querySelector(`.md-line[data-i="${curLine}"]`);
+          const r = d ? d.getBoundingClientRect()
+                      : {left:200, bottom:200, top:200};
+          const sk = $('mdSlash');
+          sk.style.left = Math.min(Math.max(8,r.left), window.innerWidth-290)+'px';
+          sk.style.top = Math.min(r.bottom+4, window.innerHeight-340)+'px';
+          sk.classList.add('on');
+        }
+        renderSlash(body.slice(1));
+      } else if(slashOpen){
+        closeSlash();
+      }
+    });
+
+    el.addEventListener('compositionstart', ()=>{ composing = true; });
+    el.addEventListener('compositionend', ()=>{ composing = false; sync(); });
+
+    el.addEventListener('keydown', ev=>{
+      if(slashOpen){
+        if(ev.key==='ArrowDown'){ ev.preventDefault();
+          slashIdx=(slashIdx+1)%slashItems.length; renderSlash(); return; }
+        if(ev.key==='ArrowUp'){ ev.preventDefault();
+          slashIdx=(slashIdx-1+slashItems.length)%slashItems.length;
+          renderSlash(); return; }
+        if(ev.key==='Enter'){ ev.preventDefault();
+          pickSlash(slashItems[slashIdx].id); return; }
+        if(ev.key==='Escape'){ ev.preventDefault(); closeSlash(); return; }
+      }
+      // 方向键：跨行移动后要重绘（把新行变源码）
+      if(['ArrowUp','ArrowDown','Home','End'].includes(ev.key)){
+        setTimeout(()=>{ readCaret(); paint(); restoreCaret(); updateFmtState(); }, 0);
+      }
+      if((ev.metaKey||ev.ctrlKey) && !ev.shiftKey){
+        const k = ev.key.toLowerCase();
+        if(k==='b'){ ev.preventDefault(); exec('bold'); return; }
+        if(k==='i'){ ev.preventDefault(); exec('italic'); return; }
+        if(k==='1'){ ev.preventDefault(); exec('h1'); return; }
+        if(k==='2'){ ev.preventDefault(); exec('h2'); return; }
+        if(k==='3'){ ev.preventDefault(); exec('h3'); return; }
+      }
+      if(ev.key==='Tab'){
+        ev.preventDefault();
+        const p = parseLine(lines[curLine]||'');
+        const body = p.text !== undefined ? p.text : '';
+        const at = curOff;
+        lines[curLine] = (p.marker ? (p.indent||'')+p.marker : '') +
+          body.slice(0,at) + '  ' + body.slice(at);
+        curOff = at + 2;
+        paint(); restoreCaret(); onEdit();
+      }
+    });
+
+    let selTimer;
+    const onSel = ()=>{
+      clearTimeout(selTimer);
+      selTimer = setTimeout(()=>{
+        readCaret();
+        updateFmtState();
+
+        // 跨行重绘：点了另一行时，要让「新行显源码、旧行变渲染」。
+        // 但不能在松手瞬间重建 DOM——那会把刚拖出的选区清掉。
+        // 折中：有选区时不动 DOM（用户正在选文字）；
+        // 无选区（单击定位）时才重绘并恢复光标。
+        const sel = window.getSelection();
+        const hasSel = sel && !sel.isCollapsed;
+        if(!hasSel && curLine !== lastPaintedLine){
+          lastPaintedLine = curLine;
+          paint();
+          restoreCaret();
+        }
+        const si = selInfo();
+        $('footSel').textContent = si ? `选中 ${si.e-si.s} 字` : '';
+        if(si) showFloat(); else $('mdFloat').classList.remove('on');
+      }, 60);
+    };
+    el.addEventListener('mouseup', onSel);
+    let lastPaintLine = -2;
+    el.addEventListener('keyup', ev=>{
+      if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End',
+          'Shift'].includes(ev.key)){
+        // 上下键可能跨行：只有行号变化才重绘，同行内移动不动 DOM
+        const before = curLine;
+        readCaret();
+        if(curLine !== before){
+          paint(); restoreCaret(); updateFmtState();
+        }
+        onSel();
+      }
+      if(ev.key==='Escape') $('mdFloat').classList.remove('on');
+    });
+    area().addEventListener('scroll', ()=>{
+      $('mdFloat').classList.remove('on'); closeSlash();
+    });
+    // 点空白处聚焦到末尾
+    area().addEventListener('mousedown', ev=>{
+      if(ev.target === area()){ ev.preventDefault(); el.focus(); }
+    });
+    el.addEventListener('blur', ()=>{
+      setTimeout(()=>$('mdFloat').classList.remove('on'), 150);
+      closeSlash();
+    });
+
+    // 工具栏
+    document.querySelectorAll('.md-btn[data-cmd]').forEach(b=>{
+      b.addEventListener('mousedown', ev=>ev.preventDefault());  // 不夺焦点
+      b.onclick = ()=>{ box().focus(); exec(b.dataset.cmd); };
+    });
+    // 悬浮条
+    $('mdFloat').addEventListener('mousedown', ev=>{
+      const b = ev.target.closest('button'); if(!b) return;
+      ev.preventDefault();
+      box().focus();
+      exec(b.dataset.fc);
+      $('mdFloat').classList.remove('on');
+    });
+    document.addEventListener('mousedown', ev=>{
+      if(!ev.target.closest('#mdSlash') && ev.target !== box()) closeSlash();
+      if(!ev.target.closest('#mdFloat')) $('mdFloat').classList.remove('on');
+    });
+  }
+
+  /* ── 对外接口 ── */
+  function setValue(md){
+    lines = (md || '').replace(/\r\n?/g,'\n').split('\n');
+    if(!lines.length) lines = [''];
+    // 打开稿件时不设当前行：整篇都是渲染态，点进去才露出那一行的源码
+    curLine = -1;
+    curOff = 0;
+    lastPaintedLine = -2;
+    paint(); updateCount(); updateFmtState();
+    // 载入稿件同样要跑一遍审校——否则打开旧稿看不到任何提示
+    if(typeof onEdit === 'function') onEdit();
+  }
+  function getValue(){ return lines.join('\n'); }
+  // 存量纯文本版本一律可正常编辑——纯文本本身就是合法 md（只是没有标记）。
+  // 早先把 contentEditable 设成 false 导致整篇只读，这是设计错误，已移除。
+  function setLegacy(on){
+    legacy = false;
+    box().contentEditable = 'true';
+    area().classList.remove('md-legacy');
+    paint();
+  }
+  function init(){ bind(); paint(); updateCount(); }
+  function focus(){ box().focus(); }
+
+  /* 接收校验结果并重绘。hits 用「全文绝对位置」传入，这里换算成行内列。 */
+  function setHits(hits){
+    const lineStarts = [];
+    let acc = 0;
+    lines.forEach(l=>{ lineStarts.push(acc); acc += l.length + 1; });
+    WL_HITS = (hits || []).map(h=>{
+      let li = 0;
+      for(let i = 0; i < lineStarts.length; i++){
+        if(h.start >= lineStarts[i]) li = i; else break;
+      }
+      return { line: li, col: h.start - lineStarts[li],
+               len: h.end - h.start, kind: h.kind, why: h.why,
+               hit: h.hit, word: h.word };
+    });
+    paint();
+  }
+  function getHits(){ return WL_HITS; }
+
+  return {init, setValue, setLegacy, getValue, plainLen, focus,
+          render: paint, setHits, getHits, _getLines:()=>lines};
+})();
+
+/* 编辑动作钩子：由外部覆盖用于「未保存」提示等 */
+let onEdit = ()=>{};
+
+/* ═════════ 元信息 ═════════ */
+async function loadMeta(){
+  const j = await api('/api/meta');
+  if(!j.ok) return;
+  S.meta = j;
+  const s = j.stats || {};
+  $('topStats').innerHTML =
+    `<span class="stat-pill">项目 <b>${s.projects}</b></span>` +
+    `<span class="stat-pill">素材 <b>${s.snippets||0}</b></span>` +
+    `<span class="stat-pill">旧稿 <b>${s.legacy}</b></span>` +
+    (s.conflicts?`<span class="stat-pill" style="color:var(--red)">口径 <b>${s.conflicts}</b></span>`:'');
+}
+
+/* ═════════ 项目 ═════════ */
+async function loadProjects(){
+  const j = await api('/api/projects');
+  if(j.ok){ S.projects = j.projects || []; renderProjects(); }
+}
+function renderProjects(){
+  const q = ($('projFilter').value||'').trim();
+  const list = (S.projects||[]).filter(p=>!q||p.name.includes(q));
+  const box = $('projList');
+  if(!list.length){
+    box.innerHTML = `<div class="empty"><div class="empty-icon">▤</div>
+      <b>还没有项目</b><span>点上方「+ 新建」开始一篇文稿</span></div>`;
+    return;
+  }
+  box.innerHTML = list.map(p=>{
+    const bs=[];
+    if(p.doc_count) bs.push(`<span class="chip">${p.doc_count} 稿</span>`);
+    if(p.mat_count) bs.push(`<span class="chip blue">${p.mat_count} 素材</span>`);
+    if(p.conflict_count) bs.push(`<span class="chip red">${p.conflict_count} 口径</span>`);
+    return `<div class="p-item ${S.cur===p.id?'on':''}" onclick="openProject(${p.id})">
+      <div style="display:flex;gap:5px;align-items:flex-start">
+        <div class="p-name" style="flex:1">${esc(p.name)}</div>
+        <span class="p-del" title="删除项目"
+          onclick="event.stopPropagation();delProject(${p.id},'${esc(p.name)}')">×</span>
+      </div>
+      <div class="p-meta"><span class="chip" style="font-size:10.5px">${p.doc_date||'—'}</span>${bs.join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+async function openProject(pid){
+  S.cur=pid; renderProjects();
+  const j = await api('/api/projects/'+pid);
+  if(!j.ok) return;
+  S.proj=j.project; S.docs = j.docs || [];
+  if(!S.docs.length){ $('docTitle').textContent=j.project.name; toast('该项目还没有稿件'); return; }
+  await openDoc(S.docs[0].id);
+  loadMaterials();
+}
+
+function newProject(){
+  const d=new Date();
+  const ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+  openModal(`<h3>新建项目</h3>
+    <div class="field"><label>项目名 / 主题</label>
+      <input id="npName" placeholder="如：广州马拉松赛组委会工作会议"></div>
+    <div class="field"><label>日期</label>
+      <input id="npDate" value="${ymd}" placeholder="YYYYMMDD"></div>
+    <div class="field"><label>文种</label>
+      <select id="npType"></select></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doNewProject()">建项目</button>
+    </div>`);
+  $('npType').innerHTML = ((S.meta&&S.meta.types)||[]).map(t=>`<option>${t}</option>`).join('');
+  setTimeout(()=>{ const el=$('npName'); el && el.focus(); },60);
+}
+async function doNewProject(){
+  const name=$('npName').value.trim(), doc_date=$('npDate').value.trim(),
+        doc_type=$('npType').value;
+  if(!name){ toast('项目名不能为空',true); return; }
+  const j = await jpost('/api/projects',{name,doc_date});
+  if(!j.ok) return;
+  const j2 = await jpost('/api/docs',{project_id:j.id,title:name,doc_type,is_main:true});
+  closeModal(); await loadProjects(); loadMeta();
+  if(j2.ok) await openProject(j.id);
+}
+
+/* ═════════ 稿件 / 版本 ═════════ */
+async function openDoc(did){
+  const j = await api('/api/docs/'+did);
+  if(!j.ok) return;
+  S.doc=j.doc; S.versions = j.versions || [];
+  S.ver = j.versions.length? j.versions[j.versions.length-1] : null;
+  $('docTitle').textContent = j.doc.title;
+  renderDocSwitch();
+  await loadVersionBody();
+  renderVersions();
+  loadTechnique(j.doc.doc_type);
+}
+async function loadVersionBody(){
+  if(!S.ver){ MD.setValue(''); updateFoot(); return; }
+  const j = await api('/api/versions/'+S.ver.id);
+  if(!j.ok) return;
+  S.verFmt = j.version.fmt || 'md';
+  const baseBody = j.version.body || '';
+
+  // 草稿优先：上次没定版的修改要接着写，不能丢
+  let body = baseBody, fromDraft = false;
+  if(S.doc){
+    const dr = await api(`/api/docs/${S.doc.id}/draft`);
+    if(dr.ok && dr.draft && dr.draft.dirty && dr.draft.body !== baseBody
+       && (dr.draft.base_ver == null || dr.draft.base_ver === j.version.n)){
+      body = dr.draft.body;
+      fromDraft = true;
+      S.draftAt = dr.draft.updated_at;
+    }
+  }
+  MD.setValue(body);
+  MD.setLegacy(false);
+  S.baseBody = baseBody;
+  S.baseVer = j.version.n;
+  S.draftDirty = fromDraft;
+  updateFoot();
+  if(fromDraft){
+    toast(`已恢复未定版草稿（${(S.draftAt||'').slice(5,16)}）`);
+  }
+}
+function updateFoot(){
+  const body = MD.getValue();
+  $('footCount').textContent = MD.plainLen(body)+' 字';
+  $('footVer').textContent = S.ver?('v'+S.ver.n):'新稿';
+  const n = S.conflicts.filter(c=>c.status==='open').length;
+  $('footConf').innerHTML = n
+    ? `<span style="color:var(--red)">● ${n} 处口径未定</span>`
+    : (S.conflicts.length?'<span style="color:var(--green)">● 口径已清</span>':'');
+}
+async function saveVersion(){
+  if(!S.doc){ toast('先选项目',true); return; }
+  const body = MD.getValue();
+  const j = await jpost(`/api/docs/${S.doc.id}/versions`,
+    {body, source:'manual'});
+  if(!j.ok) return;
+  toast(j.updated?'已更新 v1':`已存为 v${j.n}`+(j.changes?`，${j.changes} 处改动`:''));
+  const dj = await api('/api/docs/'+S.doc.id);
+  if(dj.ok){ S.versions=dj.versions; S.ver=dj.versions[dj.versions.length-1]; }
+  renderVersions(); updateFoot(); loadMeta(); loadProjects();
+}
+
+/* ── 删除：项目 / 稿 / 版本 ── */
+async function delProject(pid, name){
+  if(!confirm(`删除项目「${name}」？\n\n项目下的所有稿件、版本、素材、口径记录都会一并删除。\n此操作不可撤销。`)) return;
+  const j = await api('/api/projects/'+pid,{method:'DELETE'});
+  if(j.ok){
+    toast('项目已删除');
+    if(S.cur===pid){
+      S.cur=null; S.proj=null; S.doc=null; S.docs=[]; S.versions=[]; S.ver=null;
+      S.materials=[]; S.conflicts=[];
+      $('docTitle').textContent='未选择项目';
+      MD.setValue(''); updateFoot(); renderVersions(); renderMaterials();
+    }
+    loadProjects(); loadMeta();
+  }
+}
+
+function renderDocSwitch(){
+  const sel = $('docSwitch'), del = $('delDocBtn');
+  if(!sel) return;
+  if((S.docs||[]).length > 1){
+    sel.style.display='';
+    sel.innerHTML = S.docs.map(d=>
+      `<option value="${d.id}" ${S.doc&&S.doc.id===d.id?'selected':''}>
+        ${esc(d.title)}${d.is_main?'':'（派生）'}</option>`).join('');
+  } else {
+    sel.style.display='none';
+  }
+  if(del) del.style.display = S.doc ? '' : 'none';
+}
+
+async function switchDoc(did){
+  await openDoc(+did);
+  loadMaterials();
+}
+
+async function delDoc(){
+  if(!S.doc) return;
+  const t = S.doc.title;
+  const n = (S.versions||[]).length;
+  if(!confirm(`删除稿件「${t}」？\n\n含 ${n} 个版本，一并删除，不可撤销。`)) return;
+  const j = await api('/api/docs/'+S.doc.id,{method:'DELETE'});
+  if(j.ok){
+    toast('稿件已删除');
+    S.doc=null; S.versions=[]; S.ver=null;
+    MD.setValue(''); $('docTitle').textContent=S.proj?S.proj.name:'未选择项目';
+    $('docSwitch').style.display='none'; $('delDocBtn').style.display='none';
+    updateFoot(); renderVersions();
+    if(S.cur) await openProject(S.cur);
+    loadProjects(); loadMeta();
+  }
+}
+
+async function delVersion(vid, n){
+  const total = (S.versions||[]).length;
+  if(total <= 1){ toast('只剩一个版本，不能删；可删整篇稿', true); return; }
+  if(!confirm(`删除 v${n}？\n\n剩余版本会自动重排编号，保持 v1..vN 连续。`)) return;
+  const j = await api('/api/versions/'+vid,{method:'DELETE'});
+  if(j.ok){
+    toast(`v${n} 已删除，编号已重排`);
+    // 记住当前选中的是哪一版（按位置而非 n，因为 n 会变）
+    const curIdx = S.versions.findIndex(v=>v.id===vid);
+    const dj = await api('/api/docs/'+S.doc.id);
+    if(dj.ok){
+      S.versions = dj.versions || [];
+      const want = Math.max(0, Math.min(curIdx, S.versions.length-1));
+      S.ver = S.versions[want] || null;
+    }
+    renderVersions(); await loadVersionBody(); loadMeta(); loadProjects();
+  }
+}
+
+function renderVersions(){
+  $('verCnt').textContent = S.versions.length;
+  const box=$('rail-ver');
+  if(!S.versions.length){
+    box.innerHTML=`<div class="empty"><div class="empty-icon">◷</div>
+      <b>还没有版本</b><span>保存一次即生成 v1</span></div>`;
+    return;
+  }
+  box.innerHTML = `<div style="padding:10px 8px 4px">
+    <span style="font-size:11px;color:var(--ink-3)">点任意版看与上一版的差异</span>
+  </div>` + (S.versions||[]).slice().reverse().map(v=>`
+    <div class="v-item ${S.ver&&S.ver.id===v.id?'on':''}" onclick="pickVersion(${v.id})">
+      <div class="v-head">
+        <div class="v-num">v${v.n}</div>
+        <div class="v-info">
+          <div class="v-src">${esc(srcLabel(v.source))}</div>
+          <div class="v-time">${v.char_count} 字 · ${esc((v.created_at||'').slice(5,16))}
+            ${(v.fmt||'md')==='text'?'<span class="chip" style="font-size:9.5px;padding:0 5px">旧</span>':''}</div>
+        </div>
+        <button class="btn sm ghost" onclick="event.stopPropagation();markNote(${v.id})" title="标注">✎</button>
+        <button class="btn sm ghost" style="color:var(--red)"
+          onclick="event.stopPropagation();delVersion(${v.id},${v.n})" title="删除此版本">×</button>
+      </div>
+      ${v.note?`<div class="v-note">${esc(v.note)}</div>`:''}
+      <div class="v-chips" id="vc-${v.id}"></div>
+    </div>`).join('');
+  (S.versions||[]).forEach(v=>loadChangeChips(v.id));
+}
+const srcLabel = s => ({ai:'AI 初稿',manual:'人工保存',leader:'领导审定',import:'旧稿导入'}[s]||s||'—');
+
+async function loadChangeChips(vid){
+  const j = await api(`/api/versions/${vid}/changes`);
+  const el=$('vc-'+vid); if(!el||!j.ok) return;
+  const st=j.stat||{};
+  const cls={'改词':'blue','改句':'green','新增':'green','删除':'red','调序':'amber','重写':'violet'};
+  el.innerHTML = ['改词','改句','新增','删除','调序','重写']
+    .filter(k=>st[k])
+    .map(k=>`<span class="chip ${cls[k]}" style="font-size:10px">${k} ${st[k]}</span>`)
+    .join('');
+}
+
+async function pickVersion(vid){
+  S.ver = S.versions.find(v=>v.id===vid)||S.ver;
+  renderVersions(); await loadVersionBody();
+  await showDiff(vid);
+}
+async function showDiff(vid){
+  const j = await api(`/api/versions/${vid}/changes`);
+  const box=$('rail-ver'); if(!j.ok) return;
+  const idx=S.versions.findIndex(v=>v.id===vid);
+  const prev = idx>0?S.versions[idx-1]:null;
+  const head=`<div style="padding:10px 12px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line-2);margin-bottom:8px">
+    <b style="font-size:12.5px">${prev?`v${prev.n} → v${S.versions[idx].n}`:`v${S.versions[idx].n}（首版）`}</b>
+    <span class="chip">${j.stat['合计']||0} 处</span>
+    <button class="btn sm ghost" style="margin-left:auto" onclick="renderVersions()">← 返回</button>
+  </div>`;
+  if(!j.changes.length){
+    box.innerHTML = head+`<div class="empty"><span>这一版没有文字差异</span></div>`; return;
+  }
+  box.innerHTML = head + j.changes.map(ch=>{
+    let inner='';
+    if(ch.kind==='新增')
+      inner=`<div class="diff-line add"><span class="mk">+</span><span class="tx">${esc(ch.new_text)}</span></div>`;
+    else if(ch.kind==='删除')
+      inner=`<div class="diff-line del"><span class="mk">−</span><span class="tx">${esc(ch.old_text)}</span></div>`;
+    else if(ch.kind==='调序')
+      inner=`<div class="diff-line"><span class="mk" style="color:var(--amber)">⇅</span><span class="tx">${esc(ch.new_text)}</span></div>`;
+    else
+      inner=`<div class="diff-line del"><span class="mk">−</span><span class="tx">${esc(ch.old_text)}</span></div>
+             <div class="diff-line add"><span class="mk">+</span><span class="tx">${esc(ch.new_text)}</span></div>`;
+    const cls={'改词':'blue','改句':'green','调序':'amber','重写':'violet'}[ch.kind]||'';
+    return `<div class="diff-item">
+      <div class="diff-head"><span class="chip ${cls}" style="font-size:10px">${ch.kind}</span>
+        <span>相似 ${(ch.similarity||0).toFixed(2)}</span></div>
+      <div class="diff-body">${inner}</div></div>`;
+  }).join('');
+}
+
+async function markNote(vid){
+  const v=S.versions.find(x=>x.id===vid);
+  openModal(`<h3>标注 v${v.n}</h3>
+    <div class="field"><label>这轮改了什么</label>
+      <textarea id="mnNote" rows="4" placeholder="如：按领导意见压缩第二板块，补充省运会数据">${esc(v.note||'')}</textarea></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doMarkNote(${vid})">保存</button>
+    </div>`);
+  setTimeout(()=>{ const el=$('mnNote'); el && el.focus(); },60);
+}
+async function doMarkNote(vid){
+  const note=$('mnNote').value;
+  const j = await jput(`/api/versions/${vid}/note`,{note});
+  if(j.ok){
+    const v=S.versions.find(x=>x.id===vid); if(v) v.note=note;
+    renderVersions(); closeModal(); toast('已标注');
+  }
+}
+
+/* ═════════ 导出 ═════════ */
+function exportMd(){
+  if(!S.ver){ toast('还没有版本',true); return; }
+  window.location = `/api/versions/${S.ver.id}/export/md`;
+}
+function exportTxt(){
+  if(!S.ver){ toast('还没有版本',true); return; }
+  window.location = `/api/versions/${S.ver.id}/export/txt`;
+}
+async function exportDocx(){
+  if(!S.ver){ toast('还没有版本',true); return; }
+  const g = await api(`/api/versions/${S.ver.id}/guard`);
+  if(g.ok && !g.passed){
+    openModal(`<h3 style="color:var(--red)">导出被拦截</h3>
+      <div style="font-size:13px;line-height:2;color:var(--ink-2);margin-bottom:16px">
+        ${g.blockers.map(b=>'· '+esc(b.message)).join('<br>')}</div>
+      <div style="font-size:12px;color:var(--ink-3);margin-bottom:14px">
+        口径未定夺前不允许出定稿。</div>
+      <div class="modal-actions"><button class="btn" onclick="closeModal()">知道了</button></div>`);
+    return;
+  }
+  window.location = `/api/versions/${S.ver.id}/export/docx`;
+}
+function exportPack(){
+  if(!S.doc||!S.proj){ toast('先选项目',true); return; }
+  window.location = `/api/projects/${S.proj.id}/materialpack/${S.doc.id}`;
+}
+
+/* ═════════ 项目素材（右栏） ═════════ */
+async function loadMaterials(){
+  if(!S.cur) return;
+  const j = await api(`/api/projects/${S.cur}/materials`);
+  if(!j.ok) return;
+  S.materials = j.materials || []; S.conflicts = j.conflicts || [];
+  renderMaterials(); updateFoot();
+}
+
+function renderMaterials(){
+  $('matCnt').textContent = S.materials.length;
+  const box=$('rail-mat');
+  const openC = (S.conflicts||[]).filter(c=>c.status==='open');
+
+  let h = `<div class="rail-toolbar">
+    <button class="btn sm" onclick="importMaterial()">导入文件</button>
+    <button class="btn sm" onclick="addMaterial()">+ 补充</button>
+    <button class="btn sm ghost" style="margin-left:auto" onclick="pickFromLibrary()">从素材库取</button>
+  </div>`;
+
+  if(openC.length){
+    h += `<div class="sec-label" style="color:var(--red)">● 口径待定 ${openC.length}</div>`;
+    h += openC.map(c=>{
+      let vals=[]; try{ vals=JSON.parse(c.values_json||'[]') }catch(e){}
+      return `<div class="conflict">
+        <div class="conflict-h">⚠ ${esc(c.signature)}</div>
+        <div class="conflict-vals">${vals.map(v=>
+          `<span class="conflict-val" onclick="settleConflict(${c.id},'${esc(v)}')">${esc(v)}</span>`
+        ).join('')}</div>
+      </div>`;
+    }).join('');
+  }
+
+  if(!S.materials.length){
+    h += `<div class="empty"><div class="empty-icon">◫</div>
+      <b>还没有项目素材</b><span>从文件导入，或从通用素材库挑几条挂进来</span></div>`;
+  } else {
+    const openMids=new Set();
+    openC.forEach(c=>(c.material_ids||'').split(',').forEach(x=>openMids.add(+x)));
+    const groups={};
+    (S.materials||[]).forEach(m=>{
+      const k=m.section||'其他';
+      (groups[k]=groups[k]||[]).push(m);
+    });
+    Object.entries(groups).forEach(([sec,items])=>{
+      h += `<div class="mat-sec">${esc(sec)}</div>`;
+      h += items.map(m=>{
+        const warn=openMids.has(m.id);
+        return `<div class="mat-item ${warn?'warn':''}">
+          <div class="mat-top">
+            <input type="checkbox" class="mat-check" data-mid="${m.id}">
+            <div class="mat-body">
+              <div class="mat-text ${m.content.length>90?'clamp':''}" title="${esc(m.content)}">${esc(m.content)}</div>
+            </div>
+            <div class="mat-actions">
+              <button class="btn sm ghost" onclick="editMaterial(${m.id})">✎</button>
+              <button class="btn sm ghost" onclick="delMaterial(${m.id})">✕</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    });
+    h += `<div style="padding:10px 12px">
+      <button class="btn sm" style="width:100%" onclick="saveSelToLibrary()">选中的存进素材库</button>
+    </div>`;
+  }
+  box.innerHTML=h;
+}
+
+async function settleConflict(cid,value){
+  const j = await jput(`/api/conflicts/${cid}`,{status:'settled',chosen:value});
+  if(j.ok){ toast('口径已定：'+value); loadMaterials(); loadMeta(); loadProjects(); }
+}
+
+function importMaterial(){
+  if(!S.cur){ toast('先选项目',true); return; }
+  openModal(`<h3>导入素材</h3>
+    <div class="field"><label>文件路径（.md/.txt/.docx/.doc/.wps）</label>
+      <input id="imPath" placeholder="/path/to/素材包.md"></div>
+    <div class="field"><label>或直接粘贴</label>
+      <textarea id="imText" rows="6" placeholder="按标题/列表/编号自动切条"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doImportMaterial()">切分导入</button>
+    </div>`);
+}
+async function doImportMaterial(){
+  const path=$('imPath').value.trim(), text=$('imText').value.trim();
+  if(!path&&!text){ toast('填路径或贴文本',true); return; }
+  const payload={project_id:S.cur};
+  if(text) payload.text=text; else payload.path=path;
+  const j = await jpost(`/api/projects/${S.cur}/materials/import`,payload);
+  if(j.ok){
+    closeModal();
+    toast(`切出 ${j.imported} 条`+(j.conflicts?`，${j.conflicts} 处口径待定`:''));
+    loadMaterials(); loadMeta(); loadProjects();
+  }
+}
+function addMaterial(){
+  if(!S.cur){ toast('先选项目',true); return; }
+  openModal(`<h3>补充一条素材</h3>
+    <div class="field"><label>小节</label>
+      <input id="amSec" value="手工补充"></div>
+    <div class="field"><label>内容（一条一个事实）</label>
+      <textarea id="amCon" rows="4" placeholder="如：2025年举办省级以上赛事 152 场。"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doAddMaterial()">保存</button>
+    </div>`);
+}
+async function doAddMaterial(){
+  const section=$('amSec').value, content=$('amCon').value.trim();
+  if(!content){ toast('内容不能为空',true); return; }
+  const j = await jpost('/api/materials',{project_id:S.cur,section,content});
+  if(j.ok){ closeModal(); toast('已添加'); loadMaterials(); loadMeta(); loadProjects(); }
+}
+function editMaterial(mid){
+  const m=S.materials.find(x=>x.id===mid);
+  openModal(`<h3>修改素材</h3>
+    <div class="field"><label>小节</label><input id="emSec" value="${esc(m.section||'')}"></div>
+    <div class="field"><label>内容</label><textarea id="emCon" rows="5">${esc(m.content)}</textarea></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doEditMaterial(${mid})">保存</button>
+    </div>`);
+}
+async function doEditMaterial(mid){
+  const section=$('emSec').value, content=$('emCon').value.trim();
+  const j = await jput('/api/materials/'+mid,{section,content});
+  if(j.ok){ closeModal(); toast('已保存'); loadMaterials(); }
+}
+async function delMaterial(mid){
+  if(!confirm('删除这条素材？')) return;
+  const j = await api('/api/materials/'+mid,{method:'DELETE'});
+  if(j.ok){ toast('已删除'); loadMaterials(); loadMeta(); loadProjects(); }
+}
+
+/* 项目素材 ⇄ 素材库 */
+async function saveSelToLibrary(){
+  const ids=[...document.querySelectorAll('.mat-check:checked')].map(x=>+x.dataset.mid);
+  if(!ids.length){ toast('先勾选素材',true); return; }
+  const j = await jpost('/api/snippets/from-material',{material_ids:ids});
+  if(j.ok){ toast(`${j.added} 条已存进素材库`); loadMeta(); }
+}
+async function pickFromLibrary(){
+  if(!S.cur){ toast('先选项目',true); return; }
+  const j = await api('/api/snippets?limit=80');
+  if(!j.ok) return;
+  const list = j.snippets || [];
+  if(!list.length){ toast('素材库还是空的，先去「素材库」加几条',true); return; }
+  openModal(`<h3>从素材库挑</h3>
+    <div style="max-height:52vh;overflow-y:auto;margin-bottom:14px">
+      ${list.map(s=>`<label style="display:flex;gap:9px;padding:9px;border-radius:8px;cursor:pointer;border:1px solid var(--line-2);margin-bottom:6px">
+        <input type="checkbox" class="lib-pick" value="${s.id}" style="margin-top:3px;accent-color:var(--accent)">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12.5px;font-weight:540;margin-bottom:3px">${esc(s.title||'(无标题)')}</div>
+          <div style="font-size:11.5px;color:var(--ink-3);line-height:1.5">${esc((s.excerpt||'').slice(0,80))}</div>
+        </div></label>`).join('')}
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doPickFromLibrary()">挂进项目</button>
+    </div>`);
+}
+async function doPickFromLibrary(){
+  const ids=[...document.querySelectorAll('.lib-pick:checked')].map(x=>+x.value);
+  if(!ids.length){ toast('没选任何素材',true); return; }
+  const j = await jpost(`/api/projects/${S.cur}/materials/from-snippets`,{snippet_ids:ids});
+  if(j.ok){ closeModal(); toast(`${j.added} 条已挂进项目`); loadMaterials(); loadMeta(); loadProjects(); }
+}
+
+/* ═════════ 通用素材库 ═════════ */
+async function loadSnippets(){
+  const q=$('libSearch').value.trim(), kind=$('libKind').value;
+  let url='/api/snippets?limit=300';
+  if(q) url+='&q='+encodeURIComponent(q);
+  if(kind) url+='&kind='+kind;
+  if(S.activeTag) url+='&tag='+encodeURIComponent(S.activeTag);
+  const j = await api(url);
+  if(!j.ok) return;
+  S.snippets = j.snippets || []; S.tags = j.tags || [];
+  renderTagBar(); renderLibGrid(); loadMeta();
+}
+
+function renderTagBar(){
+  const bar=$('tagBar');
+  const total = (S.tags||[]).reduce((a,t)=>a+t.n,0);
+  bar.innerHTML =
+    `<span class="tag-chip ${S.activeTag?'':'on'}" onclick="pickTag('')">全部 <span class="n">${total}</span></span>` +
+    (S.tags||[]).filter(t=>t.n>0).map(t=>
+      `<span class="tag-chip ${S.activeTag===t.name?'on':''}" onclick="pickTag('${esc(t.name)}')">
+        ${t.auto?'<span class="dot"></span>':''}${esc(t.name)} <span class="n">${t.n}</span></span>`
+    ).join('');
+}
+function pickTag(name){
+  S.activeTag = (S.activeTag===name)?'':name;
+  loadSnippets();
+}
+
+function renderLibGrid(){
+  const g=$('libGrid');
+  if(!S.snippets.length){
+    g.innerHTML=`<div class="empty" style="grid-column:1/-1">
+      <div class="empty-icon">◫</div>
+      <b>素材库是空的</b>
+      <span>用「◈ 网页获取」从网上取正文，或「+ 手写一条」录入。<br>素材会自动打标签，按标签筛选。</span></div>`;
+    return;
+  }
+  g.innerHTML = (S.snippets||[]).map(s=>`
+    <div class="card">
+      <div class="card-h">
+        <div class="card-title">${esc(s.title||'(无标题)')}</div>
+        <span class="card-star ${s.starred?'on':''}" onclick="toggleStar(${s.id},${s.starred?0:1})">★</span>
+      </div>
+      <div class="card-body">${esc((s.content||'').slice(0,260))}</div>
+      <div class="card-foot">
+        ${(s.tags||[]).slice(0,5).map(t=>
+          `<span class="chip ${t.auto?'':'accent'}" style="font-size:10.5px">${esc(t.name)}</span>`
+        ).join('')}
+      </div>
+      ${s.source_url?`<div class="card-src">◈ ${esc(s.source_site||'网页')} · <a href="${esc(s.source_url)}" target="_blank" style="color:inherit;text-decoration:underline">原文</a></div>`:''}
+      <div style="display:flex;gap:4px;margin-top:9px;padding-top:9px;border-top:1px solid var(--line-2)">
+        <button class="btn sm ghost" onclick="editSnippet(${s.id})">编辑</button>
+        <button class="btn sm ghost" onclick="retagSnippet(${s.id})">重打标</button>
+        <button class="btn sm ghost" style="margin-left:auto;color:var(--red)" onclick="delSnippet(${s.id})">删除</button>
+      </div>
+    </div>`).join('');
+}
+
+async function toggleStar(id,val){
+  const j = await jput('/api/snippets/'+id,{starred:!!val});
+  if(j.ok) loadSnippets();
+}
+
+function newSnippet(){
+  openModal(`<h3>手写一条素材</h3>
+    <div class="field"><label>标题（可留空自动生成）</label>
+      <input id="nsTitle" placeholder="如：2026年广州市体育工作计划要点"></div>
+    <div class="field"><label>内容 · 一条一个事实</label>
+      <textarea id="nsCon" rows="7" placeholder="直接粘贴或手写，保存后自动打标"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doNewSnippet()">保存并打标</button>
+    </div>`);
+  setTimeout(()=>{ const el=$('nsCon'); el && el.focus(); },60);
+}
+async function doNewSnippet(){
+  const title=$('nsTitle').value.trim(), content=$('nsCon').value.trim();
+  if(!content){ toast('内容不能为空',true); return; }
+  const j = await jpost('/api/snippets',{title,content,kind:'manual'});
+  if(j.ok){ closeModal(); toast(`已保存，打了 ${j.tags.length} 个标签`); loadSnippets(); }
+}
+
+function editSnippet(id){
+  const s=S.snippets.find(x=>x.id===id);
+  openModal(`<h3>编辑素材</h3>
+    <div class="field"><label>标题</label><input id="esTitle" value="${esc(s.title||'')}"></div>
+    <div class="field"><label>内容</label>
+      <textarea id="esCon" rows="8">${esc(s.content)}</textarea></div>
+    <div class="field"><label>标签（回车添加 · 点 × 删除）</label>
+      <div class="taginput" id="esTags">
+        ${(s.tags||[]).map(t=>`<span class="chip">${esc(t.name)}<span class="x" onclick="rmTag(${s.id},${t.id},this)">×</span></span>`).join('')}
+        <input id="esTagInput" placeholder="加标签…" onkeydown="if(event.key==='Enter')addTag(${s.id})">
+      </div></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doEditSnippet(${id})">保存</button>
+    </div>`);
+}
+async function doEditSnippet(id){
+  const title=$('esTitle').value.trim(), content=$('esCon').value.trim();
+  const j = await jput('/api/snippets/'+id,{title,content});
+  if(j.ok){ closeModal(); toast('已保存'); loadSnippets(); }
+}
+async function addTag(id){
+  const inp=$('esTagInput'); const name=inp.value.trim();
+  if(!name) return;
+  const j = await jpost(`/api/snippets/${id}/tags`,{name});
+  if(j.ok){
+    inp.value='';
+    inp.insertAdjacentHTML('beforebegin',
+      `<span class="chip">${esc(name)}<span class="x" onclick="rmTagReload(${id})">×</span></span>`);
+    toast('已加标签');
+  }
+}
+async function rmTag(sid,tid,el){
+  const j = await api(`/api/snippets/${sid}/tags/${tid}`,{method:'DELETE'});
+  if(j.ok) el.closest('.chip').remove();
+}
+async function rmTagReload(sid){ closeModal(); toast('标签已改，重新打开可继续调整'); loadSnippets(); }
+
+async function retagSnippet(id){
+  const j = await jpost(`/api/snippets/${id}/autotag`,{mode:'replace'});
+  if(j.ok){ toast(`重打标：${j.tags.join('、')||'无命中'}`); loadSnippets(); }
+}
+async function delSnippet(id){
+  if(!confirm('删除这条素材？')) return;
+  const j = await api('/api/snippets/'+id,{method:'DELETE'});
+  if(j.ok){ toast('已删除'); loadSnippets(); }
+}
+async function bulkAutotag(){
+  toast('正在给无标签素材补标…');
+  const j = await jpost('/api/snippets/autotag',{});
+  if(j.ok){ toast(`扫 ${j.scanned} 条，补标 ${j.tagged} 条`); loadSnippets(); }
+}
+
+/* ═════════ 网页获取 ═════════ */
+
+/* ═════════ DeepSeek Key 设置 ═════════ */
+const KEY_SRC = {env:'环境变量 STATION_DS_KEY', local:'本台设置',
+                 workbench:'工作台配置', none:'未配置'};
+
+async function refreshKeyBtn(){
+  const b = $('webKeyBtn'); if(!b) return;
+  const j = await api('/api/web/status');
+  const ok = j.ok && j.configured;
+  b.className = 'web-gear ' + (ok ? 'ok' : 'warn');
+  b.textContent = ok ? '⚙ Key' : '⚙ 未设 Key';
+}
+
+async function openKeySetting(){
+  const j = await api('/api/web/status');
+  const configured = j.ok && j.configured;
+  const local = configured && j.source === 'local';
+  openModal(`
+    <h3>DeepSeek API Key</h3>
+    <div class="field">
+      <label>当前状态</label>
+      <div style="font-size:12.5px;line-height:1.9">
+        ${configured
+          ? `<span class="chip green">已配置 ${esc(j.key_tail||'')}</span>
+             <span style="color:var(--ink-3);margin-left:6px;font-size:11.5px">
+               来源：${esc(KEY_SRC[j.source]||j.source||'')}</span>`
+          : `<span class="chip amber">未配置</span>`}
+        <div style="color:var(--ink-3);font-size:11px;margin-top:6px">
+          网页获取走 DeepSeek 的 ${esc(j.endpoint||'')}，没 Key 就用不了。
+        </div>
+      </div>
+    </div>
+    <div class="field">
+      <label>填入 Key</label>
+      <input id="keyInput" type="password" placeholder="sk-…" autocomplete="off"
+             onkeydown="if(event.key==='Enter')saveKey()">
+      <div style="font-size:11px;color:var(--ink-3);margin-top:5px">
+        只写本机 data/ai.json（权限 600），不外传。
+        ${j.source==='workbench'
+          ? '保存后优先用本台的 Key，覆盖工作台里的那份。' : ''}
+      </div>
+    </div>
+    <div class="modal-actions">
+      ${local ? '<button class="btn" onclick="clearKey()">清除本台 Key</button>' : ''}
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="saveKey()">保存</button>
+    </div>`);
+  setTimeout(()=>{ const el=$('keyInput'); el && el.focus(); }, 80);
+}
+
+async function saveKey(){
+  const el = $('keyInput');
+  const k = (el && el.value || '').trim();
+  if(!k){ toast('先填 Key', true); return; }
+  const j = await jpost('/api/web/key', {key: k});
+  if(!j.ok){ toast(j.error || '保存失败', true); return; }
+  closeModal();
+  toast(`已保存，尾号 ${j.key_tail}`);
+  refreshKeyBtn();
+}
+
+async function clearKey(){
+  const j = await jpost('/api/web/key', {key: ''});
+  if(!j.ok){ toast(j.error || '清除失败', true); return; }
+  closeModal();
+  toast(j.configured ? '已清除本台 Key，回落到其它来源' : '已清除本台 Key');
+  refreshKeyBtn();
+}
+function openWebFetch(){
+  $('webPanel').classList.add('on');
+  refreshKeyBtn();
+  setTimeout(()=>{ const el=$('webQ'); el && el.focus(); },80);
+}
+function closeWebFetch(){ $('webPanel').classList.remove('on'); }
+
+async function doWebSearch(){
+  const q=$('webQ').value.trim();
+  if(!q){ toast('输入搜索词',true); return; }
+  $('webResults').innerHTML=`<div class="empty"><span class="spin"></span>
+    <b style="margin-top:10px">正在搜索并取正文…</b></div>`;
+  const j = await api(`/api/web/search?q=${encodeURIComponent(q)}&n=6`);
+  if(!j.ok){ $('webResults').innerHTML=
+    `<div class="empty"><b>没有取到结果</b><span>${esc(j.error||'')}</span></div>`; return; }
+  if(!(j.results||[]).length){
+    $('webResults').innerHTML=`<div class="empty"><b>没有结果</b><span>换个说法试试</span></div>`; return;
+  }
+  window._webResults = j.results;
+  $('webResults').innerHTML = (j.results||[]).map((r,i)=>webCard(r, i,
+    r.authority!=null
+      ? `<span class="chip ${r.authority>=3?'green':'amber'}" style="font-size:10px">权威 ${r.authority}</span>`
+      : '')).join('');
+  fitWebEdits();
+}
+
+async function saveWeb(i){
+  const r=(window._webResults||[])[i];
+  if(!r) return;
+  const content = (r.content||'').trim();
+  if(!content){ toast('正文是空的，补点内容再存', true); return; }
+  const tags = (r.tags||[]).map(t=>(t||'').trim()).filter(Boolean);
+  const j = await jpost('/api/web/save',{
+    title:r.title, content, edited: !!r.edited, tags,
+    url:r.url, site:r.site, date:r.date,
+    authority:r.authority, score:r.score, query:r.query});
+  if(j.ok){
+    toast(`已存入素材库，标签：${(j.tags||[]).slice(0,4).join('、')||'无'}`);
+    loadMeta();
+    if(typeof loadSnippets === 'function') loadSnippets();
+  }
+}
+
+/* ═════════ 链接直取 ═════════ */
+async function doFetchUrl(){
+  const u = $('webUrl').value.trim();
+  if(!u){ toast('先粘贴一个链接',true); return; }
+  $('webResults').innerHTML = `<div class="empty"><span class="spin"></span>
+    <b style="margin-top:10px">正在抓取这个链接…</b></div>`;
+  const j = await api('/api/web/url?url='+encodeURIComponent(u));
+  if(!j.ok){
+    $('webResults').innerHTML = `<div class="empty"><b>没取到正文</b>
+      <span>${esc(j.error||'')}</span></div>`;
+    return;
+  }
+  window._webResults = [j.result];
+  $('webResults').innerHTML = webCard(j.result, 0,
+    '<span class="chip green" style="font-size:10px">直取</span>');
+  fitWebEdits();
+}
+
+/* 正文框按内容撑高（86–300px），免得短稿下面空一大片 */
+function fitWebEdit(el){
+  if(!el) return;
+  el.style.height = 'auto';
+  el.style.height = Math.max(86, Math.min(el.scrollHeight + 4, 300)) + 'px';
+}
+function fitWebEdits(){
+  document.querySelectorAll('.web-edit').forEach(fitWebEdit);
+}
+
+/* ── 结果卡片：正文可直接编辑，标签点击即改、× 删、＋ 加 ── */
+function webCard(r, i, badge){
+  r.tags = Array.isArray(r.tags) ? r.tags.slice() : [];
+  r.content = r.content || '';
+  return `<div class="web-result">
+    <div class="web-result-h">
+      <div class="web-result-t">${esc(r.title||'(无标题)')}</div>
+      ${badge||''}
+    </div>
+    <div class="web-result-u">${esc(r.site||'')} · <span id="wLen${i}">${r.content.length}</span> 字${
+      r.date?' · '+esc(r.date):''}${r.author?' · '+esc(r.author):''}</div>
+    <textarea class="web-edit" data-wi="${i}" oninput="onWebBody(this)"
+      placeholder="正文可直接修改，改完再存入素材库">${esc(r.content)}</textarea>
+    <div class="web-len" id="wLenRow${i}"></div>
+    <div class="web-tags" id="wTags${i}">${webTagsHtml(i)}</div>
+    <div style="display:flex;gap:6px">
+      <button class="btn sm pri" onclick="saveWeb(${i})">存入素材库</button>
+      <a class="btn sm" href="${esc(r.url||'')}" target="_blank"
+         style="text-decoration:none;display:inline-flex;align-items:center">看原文</a>
+    </div>
+  </div>`;
+}
+
+function webTagsHtml(i){
+  const r = (window._webResults||[])[i];
+  if(!r) return '';
+  r.tags = r.tags || [];
+  return r.tags.map((t, ti)=>
+    `<span class="web-tag" data-wi="${i}" data-ti="${ti}"
+       onclick="focusTagText(this)">
+       <span class="t-txt" contenteditable="true" spellcheck="false"
+         data-wi="${i}" data-ti="${ti}"
+         oninput="onWebTag(this)" onkeydown="tagKey(event,this)"
+         onblur="trimWebTag(this)">${esc(t)}</span>
+       <span class="tag-x" contenteditable="false"
+         data-wi="${i}" data-ti="${ti}" onclick="delWebTag(event,this)"
+         title="删除这个标签">×</span>
+     </span>`
+  ).join('') +
+  `<button class="tag-add" data-wi="${i}" onclick="addWebTag(${i})"
+     title="新增标签">+</button>`;
+}
+
+/* 点标签空白处也把光标放进文字里 */
+function focusTagText(chip){
+  const t = chip.querySelector('.t-txt');
+  if(t && document.activeElement !== t) t.focus();
+}
+
+function renderWebTags(i){
+  const box = $('wTags'+i);
+  if(box) box.innerHTML = webTagsHtml(i);
+}
+
+function onWebBody(el){
+  const i = +el.dataset.wi, r = (window._webResults||[])[i];
+  if(!r) return;
+  r.content = el.value;
+  r.edited = true;
+  const len = $('wLen'+i); if(len) len.textContent = el.value.length;
+  const row = $('wLenRow'+i);
+  if(row) row.innerHTML = '<span class="dirty">● 正文已手动改过</span>';
+  fitWebEdit(el);
+}
+
+function onWebTag(el){
+  const i = +el.dataset.wi, ti = +el.dataset.ti;
+  const r = (window._webResults||[])[i];
+  if(!r || !r.tags) return;
+  r.tags[ti] = el.textContent.replace(/[\n\r]/g, '');
+}
+
+function tagKey(ev, el){
+  if(ev.key === 'Enter'){ ev.preventDefault(); el.blur(); return; }
+  if(ev.key === 'Backspace' && !el.textContent.trim()){
+    ev.preventDefault();
+    const chip = el.closest('.web-tag');
+    if(chip) delWebTag(null, chip.querySelector('.tag-x'));
+  }
+}
+
+function trimWebTag(el){
+  if(!el.isConnected) return;              // 已被删除，别再动
+  const i = +el.dataset.wi, ti = +el.dataset.ti;
+  const r = (window._webResults||[])[i];
+  if(!r || !r.tags) return;
+  const v = (r.tags[ti] || '').trim();
+  if(!v){ r.tags.splice(ti, 1); renderWebTags(i); return; }
+  r.tags[ti] = v;
+  if(el.textContent !== v) el.textContent = v;   // 去掉 <br>、换行
+}
+
+function delWebTag(ev, el){
+  if(ev && ev.stopPropagation) ev.stopPropagation();
+  const i = +el.dataset.wi, ti = +el.dataset.ti;
+  const r = (window._webResults||[])[i];
+  if(!r || !r.tags) return;
+  r.tags.splice(ti, 1);
+  renderWebTags(i);
+}
+
+function addWebTag(i){
+  const r = (window._webResults||[])[i];
+  if(!r) return;
+  r.tags = r.tags || [];
+  r.tags.push('');
+  renderWebTags(i);
+  const box = $('wTags'+i);
+  if(!box) return;
+  const chips = box.querySelectorAll('.web-tag .t-txt');
+  const last = chips[chips.length-1];
+  if(!last) return;
+  last.focus();
+  try{
+    const rg = document.createRange();
+    rg.selectNodeContents(last);
+    const sel = getSelection();
+    sel.removeAllRanges(); sel.addRange(rg);
+  }catch(e){}
+}
+
+
+
+
+/* ═════════ 草稿自动保存 ═════════
+   策略：停手 1.5 秒存一次；切走/关页时同步存一次。
+   草稿是覆盖式的，不进版本链——版本只在你点「保存版本」时生成。 */
+let draftTimer = null, draftSaving = false, draftPending = false;
+
+function scheduleDraftSave(){
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(doDraftSave, 1500);
+}
+
+async function doDraftSave(){
+  if(!S.doc || draftSaving) return;
+  if(MD.getValue() === S.baseBody){ setDraftState(''); return; }
+  draftSaving = true;
+  setDraftState('saving');
+  try{
+    const j = await jpost(`/api/docs/${S.doc.id}/draft`,
+      { body: MD.getValue(), base_ver: S.baseVer });
+    if(j.ok){
+      S.draftDirty = true;
+      S.draftAt = j.saved_at;
+      setDraftState('saved');
+    } else {
+      setDraftState('fail');
+    }
+  }catch(e){
+    setDraftState('fail');
+  }finally{
+    draftSaving = false;
+  }
+}
+
+function setDraftState(st){
+  const el = $('footSave');
+  if(!el) return;
+  if(st === 'saving') el.innerHTML = '<span style="color:var(--ink-3)">草稿保存中…</span>';
+  else if(st === 'saved') el.innerHTML =
+    `<span style="color:var(--green)">● 草稿已自动保存 ${(S.draftAt||'').slice(11,16)}</span>`;
+  else if(st === 'fail') el.innerHTML =
+    '<span style="color:var(--red)">● 草稿保存失败</span>';
+  else el.innerHTML = S.draftDirty
+    ? '<span style="color:var(--amber)">● 有未定版修改</span>' : '';
+}
+
+// 关页/切走前同步保存（用 sendBeacon 保证请求发得出去）
+window.addEventListener('beforeunload', ev=>{
+  if(!S.doc || MD.getValue() === S.baseBody) return;
+  try{
+    const blob = new Blob([JSON.stringify({
+      body: MD.getValue(), base_ver: S.baseVer })],
+      {type:'application/json'});
+    navigator.sendBeacon(`/api/docs/${S.doc.id}/draft`, blob);
+  }catch(e){}
+});
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden && S.doc && MD.getValue() !== S.baseBody){
+    doDraftSave();
+  }
+});
+
+/* ═════════ 编辑态审校 ═════════ */
+let wcTimer = null, wcSeq = 0;
+
+function scheduleWordCheck(){
+  clearTimeout(wcTimer);
+  // 600ms 防抖：打字过程中不打断，停手才校验
+  wcTimer = setTimeout(runWordCheck, 600);
+}
+
+async function runWordCheck(){
+  const text = MD.getValue();
+  const mySeq = ++wcSeq;
+  if(!text.trim()){
+    MD.setHits([]); $('footWarn').textContent = ''; return;
+  }
+  try{
+    const j = await jpost('/api/wordcheck', {text});
+    if(mySeq !== wcSeq) return;          // 有更新的请求，丢弃这次结果
+    if(!j.ok) return;
+    MD.setHits(j.hits || []);
+    const st = j.stat || {};
+    const nNeg = st.neg || 0, nBad = st.pos_bad || 0;
+    const el = $('footWarn');
+    if(nNeg || nBad){
+      el.innerHTML = [
+        nNeg ? `<span style="color:var(--red)">● 负词 ${nNeg}</span>` : '',
+        nBad ? `<span style="color:var(--amber)">● 疑似错字 ${nBad}</span>` : '',
+      ].filter(Boolean).join('　');
+    } else {
+      el.innerHTML = text.length > 20
+        ? '<span style="color:var(--green)">✓ 用词合规</span>' : '';
+    }
+  }catch(e){ /* 网络抖动忽略 */ }
+}
+
+/* ═════════ 正负词库 ═════════ */
+let WL = { items: [], cats: {} };
+
+async function loadWordlib(){
+  const j = await api('/api/wordlist');
+  if(!j.ok) return;
+  WL.items = j.items || []; WL.cats = j.categories || {};
+  WL.order = j.order || Object.keys(WL.cats);
+  $('wlStat').textContent = `正 ${j.pos} · 负 ${j.neg}`;
+  renderWordlib();
+}
+
+function renderWordlib(){
+  const q = ($('wlSearch').value||'').trim().toLowerCase();
+  const kind = $('wlKind').value;
+  const body = $('wlBody');
+  const list = WL.items.filter(w=>{
+    if(kind && w.kind!==kind) return false;
+    if(!q) return true;
+    return w.text.toLowerCase().includes(q) ||
+           (w.variants||'').toLowerCase().includes(q);
+  });
+  const order = WL.order || Object.keys(WL.cats);
+  const filtering = !!q || !!kind;
+  let h = '', shown = 0;
+
+  order.forEach(c=>{
+    const ws = list.filter(w=>w.category===c);
+    if(filtering && !ws.length) return;      // 筛选时跳过空分类
+    shown += ws.length;
+    const nPos = ws.filter(w=>w.kind==='pos').length;
+    const nNeg = ws.length - nPos;
+    h += `<div class="cat-block" data-cat="${esc(c)}"
+        ondragover="catDragOver(event,this)"
+        ondragleave="catDragLeave(event,this)"
+        ondrop="catDrop(event,this)">
+      <div class="cat-head">
+        <span class="cat-name">${esc(c)}</span>
+        <span class="chip">${ws.length} 词${nNeg?` · 正 ${nPos} 负 ${nNeg}`:''}</span>
+        <button class="cat-op" onclick="catEdit('word','${esc(c)}')"
+          title="编辑「${esc(c)}」的名称、排序或合并">✎ 编辑</button>
+      </div>
+      <div class="cat-words">`;
+    h += ws.map(w=>{
+      const neg = w.kind==='neg';
+      const vars = (()=>{ try{ return JSON.parse(w.variants||'[]') }catch(e){ return [] } })();
+      const tip = [w.note||'', vars.length?('变体：'+vars.join('、')):''].filter(Boolean).join(' ｜ ');
+      return `<span class="tag-chip ${neg?'':'on'}"
+        style="${neg?'background:var(--red-soft);color:var(--red);border-color:var(--accent-line)':''}
+               ${w.enabled?'':'opacity:.45;text-decoration:line-through'}"
+        draggable="true" data-scope="word" data-id="${w.id}"
+        data-cat="${esc(c)}"
+        onclick="tagPickCat(event,'word',${w.id},'${esc(w.text)}','${esc(c)}')"
+        ondragstart="tagDragStart(event,this)" ondragend="tagDragEnd(event,this)"
+        title="${esc(tip)}｜点一下改分类，或拖到别的分类">
+        ${esc(w.text)}${w.hit_count?`<span class="n">${w.hit_count}</span>`:''}
+        <span class="x" draggable="false" onclick="toggleWord(${w.id},${w.enabled?0:1})"
+          title="${w.enabled?'停用':'启用'}">${w.enabled?'⊙':'○'}</span>
+        <span class="x" draggable="false" onclick="editWord(${w.id})" title="编辑">✎</span>
+        <span class="x" draggable="false" onclick="delWord(${w.id},'${esc(w.text)}')" title="删除">×</span>
+      </span>`;
+    }).join('');
+    h += `<button class="tag-add-word" onclick="addWord('${esc(c)}')"
+        title="在「${esc(c)}」里新增词">＋</button>
+      </div></div>`;
+  });
+
+  if(!shown && filtering){
+    body.innerHTML = `<div class="empty"><div class="empty-icon">◇</div>
+      <b>没有匹配的词</b><span>换个条件试试</span></div>`;
+    return;
+  }
+  body.innerHTML = `<div style="font-size:12px;color:var(--ink-3);margin-bottom:14px">
+    共 ${list.length} 词 · 悬停看变体与备注 · ⊙ 启用/停用 · ✎ 编辑 · × 删除
+    　·　分类右上 ✎ 改名、排序、合并</div>` + h +
+    `<button class="cat-new" onclick="catAdd('word')">＋ 新增分类</button>`;
+}
+
+async function toggleWord(id, on){
+  const j = await jput('/api/wordlist/'+id,{enabled:!!on});
+  if(j.ok){ toast(on?'已启用':'已停用'); loadWordlib(); }
+}
+async function delWord(id, text){
+  if(!confirm(`删除「${text}」？删除后不再对它做校验。`)) return;
+  const j = await api('/api/wordlist/'+id,{method:'DELETE'});
+  if(j.ok){ toast('已删除'); loadWordlib(); }
+}
+
+function addWord(preset){
+  const cats = (WL.order || Object.keys(WL.cats)).filter(c=>c!=='未分类');
+  if(preset && !cats.includes(preset)) cats.unshift(preset);
+  openModal(`<h3>加词</h3>
+    <div class="field"><label>类型</label>
+      <select id="awKind">
+        <option value="pos">正词（基准写法，变体告警）</option>
+        <option value="neg">负词（出现即高亮）</option>
+      </select></div>
+    <div class="field"><label>分类</label>
+      <select id="awCat">${cats.map(c=>
+        `<option${c===preset?' selected':''}>${esc(c)}</option>`).join('')}
+        <option value="其他">其他</option></select></div>
+    <div class="field"><label>词（一行一个）</label>
+      <textarea id="awWords" rows="6" placeholder="习近平关于体育的重要论述
+广州市体育局"></textarea></div>
+    <div class="field"><label>常见错写（可选，逗号分隔）</label>
+      <input id="awVars" placeholder="如：习近平关于体育重要论述, 习近平体育论述"></div>
+    <div class="field"><label>备注（可选）</label>
+      <input id="awNote" placeholder="来源或说明"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doAddWord()">添加</button>
+    </div>`);
+  setTimeout(()=>{ const el=$('awWords'); el && el.focus(); },60);
+}
+async function doAddWord(){
+  const kind=$('awKind').value, category=$('awCat').value;
+  const words=$('awWords').value;
+  const vs=$('awVars').value.split(/[,，、;；]/).map(x=>x.trim()).filter(Boolean);
+  if(!words.trim()){ toast('没有输入词',true); return; }
+  const j = await jpost('/api/wordlist',{kind,category,words,variants:vs,note:$('awNote').value});
+  if(j.ok){
+    closeModal();
+    toast(`新增 ${j.added.length} 词`+(j.skipped.length?`，${j.skipped.length} 个重复`:''));
+    loadWordlib();
+  }
+}
+
+function editWord(id){
+  const w = WL.items.find(x=>x.id===id); if(!w) return;
+  const vars = (()=>{ try{ return JSON.parse(w.variants||'[]').join('，') }catch(e){ return '' } })();
+  openModal(`<h3>编辑词条</h3>
+    <div class="field"><label>词</label><input id="ewText" value="${esc(w.text)}"></div>
+    <div class="field"><label>类型</label>
+      <select id="ewKind">
+        <option value="pos" ${w.kind==='pos'?'selected':''}>正词</option>
+        <option value="neg" ${w.kind==='neg'?'selected':''}>负词</option>
+      </select></div>
+    <div class="field"><label>分类</label><input id="ewCat" value="${esc(w.category)}"></div>
+    <div class="field"><label>常见错写（逗号分隔）</label>
+      <input id="ewVars" value="${esc(vars)}"></div>
+    <div class="field"><label>备注</label><input id="ewNote" value="${esc(w.note||'')}"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doEditWord(${id})">保存</button>
+    </div>`);
+}
+async function doEditWord(id){
+  const j = await jput('/api/wordlist/'+id,{
+    text:$('ewText').value.trim(), kind:$('ewKind').value,
+    category:$('ewCat').value.trim(),
+    variants:$('ewVars').value.split(/[,，、;；]/).map(x=>x.trim()).filter(Boolean),
+    note:$('ewNote').value});
+  if(j.ok){ closeModal(); toast('已保存'); loadWordlib(); }
+}
+function pickJSON(cb){
+  const inp = document.createElement('input');
+  inp.type='file'; inp.accept='.json,application/json';
+  inp.onchange = async ()=>{
+    const f = inp.files && inp.files[0];
+    if(!f) return;
+    let data;
+    try{ data = JSON.parse(await f.text()); }
+    catch(e){ toast('这不是合法的 JSON 文件', true); return; }
+    if(!data || !Array.isArray(data.items)){ toast('文件里没有 items 数组', true); return; }
+    cb(data, f.name);
+  };
+  inp.click();
+}
+function exportWordlib(){ window.location = '/api/wordlist/export'; }
+function importWordlib(mode){
+  if(mode==='replace' && !confirm('还原会用备份文件覆盖整个正负词库，现有词条全部删除。\n\n确定继续？')) return;
+  pickJSON(async (data, name)=>{
+    data.mode = mode;
+    const j = await jpost('/api/wordlist/import', data);
+    if(!j.ok){ toast(j.error || '导入失败', true); return; }
+    toast(`${mode==='replace'?'还原':'导入'}完成：新增 ${j.added}，更新 ${j.updated}，现共 ${j.total} 条`);
+    loadWordlib();
+  });
+}
+
+async function testWords(){
+  const text = $('wlTest').value.trim();
+  if(!text){ toast('先输一段文字',true); return; }
+  const j = await jpost('/api/wordcheck',{text});
+  const out = $('wlTestOut');
+  if(!j.ok){ out.innerHTML=''; return; }
+  if(!j.hits.length){
+    out.innerHTML = '<span style="color:var(--green)">✓ 未检出问题</span>';
+    return;
+  }
+  out.innerHTML = j.hits.map(h=>{
+    const neg = h.kind==='neg';
+    const col = neg ? 'var(--red)' : 'var(--amber)';
+    return `<div style="margin-bottom:4px">
+      <span style="color:${col};font-weight:600">「${esc(h.hit)}」</span>
+      <span style="color:var(--ink-2)"> ${esc(h.why)}</span>
+      <span class="chip" style="font-size:10px">${esc(h.category)}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ═════════ 词表管理 ═════════ */
+async function loadLexicon(){
+  const j = await api('/api/lexicon');
+  if(!j.ok) return;
+  S.lexicon = j.items || [];
+  S.lexCats = j.categories || {};
+  S.lexOrder = j.order || Object.keys(S.lexCats);
+  const sel = $('lexCatFilter');
+  const keep = sel.value;
+  sel.innerHTML = '<option value="">全部分类</option>' +
+    S.lexOrder.map(c=>`<option>${esc(c)}</option>`).join('');
+  if(keep && S.lexOrder.includes(keep)) sel.value = keep;
+  renderLexicon();
+}
+
+function renderLexicon(){
+  const q = ($('lexSearch').value||'').trim().toLowerCase();
+  const cat = $('lexCatFilter').value;
+  const body = $('lexBody');
+  const order = S.lexOrder || Object.keys(S.lexCats);
+  const names = cat ? [cat] : order;
+  let total = 0, html = '';
+
+  names.forEach(c=>{
+    const words = S.lexCats[c] || [];
+    const list = words.filter(w=>!q || w.word.toLowerCase().includes(q));
+    if(q && !list.length) return;
+    total += list.length;
+    const en = list.filter(w=>w.enabled).length;
+    const isUnc = c === '未分类';
+    html += `<div class="cat-block${isUnc?' cat-unc':''}" data-cat="${esc(c)}"
+        ondragover="catDragOver(event,this)"
+        ondragleave="catDragLeave(event,this)"
+        ondrop="catDrop(event,this)">
+      <div class="cat-head">
+        <span class="cat-name">${esc(c)}</span>
+        <span class="chip">${list.length} 词 · 启用 ${en}</span>
+        ${isUnc ? '' : `<button class="cat-op" onclick="catEdit('lex','${esc(c)}')"
+          title="编辑「${esc(c)}」的名称、排序或合并">✎ 编辑</button>`}
+      </div>
+      ${isUnc && list.length ? `<div class="cat-hint">
+        素材里手动打过、词表里没有的标签会自动收在这里。点标签就能归到正式分类，也可以直接拖过去。</div>` : ''}
+      <div class="cat-words">
+        ${list.map(w=>{
+          const hot = w.hit_count >= 3;
+          return `<span class="tag-chip ${w.enabled?'on':''}"
+            style="${w.enabled?'':'opacity:.45;text-decoration:line-through'}"
+            draggable="true" data-scope="lex" data-id="${w.id}"
+            data-cat="${esc(c)}"
+            onclick="tagPickCat(event,'lex',${w.id},'${esc(w.word)}','${esc(c)}')"
+            ondragstart="tagDragStart(event,this)" ondragend="tagDragEnd(event,this)"
+            title="命中 ${w.hit_count} 次 · 点一下改分类，或拖到别的分类">
+            ${esc(w.word)}
+            ${w.hit_count?`<span class="n">${w.hit_count}</span>`:''}
+            ${hot?'<span class="dot" style="background:var(--amber)"></span>':''}
+            <span class="x" draggable="false" onclick="toggleLex(${w.id},${w.enabled?0:1})"
+              title="${w.enabled?'停用':'启用'}">${w.enabled?'⊙':'○'}</span>
+            <span class="x" draggable="false" onclick="delLex(${w.id},'${esc(w.word)}')" title="删除">×</span>
+          </span>`;
+        }).join('')}
+        <button class="tag-add-word" onclick="addLexWords('${esc(c)}')"
+          title="在「${esc(c)}」里新增词">＋</button>
+      </div></div>`;
+  });
+
+  if(!total && q){
+    body.innerHTML = `<div class="empty"><div class="empty-icon">◇</div>
+      <b>没有匹配的词</b><span>换个筛选条件试试</span></div>`;
+    return;
+  }
+  const dead = S.lexicon.filter(w=>w.enabled && w.hit_count===0).length;
+  body.innerHTML =
+    `<div style="font-size:12px;color:var(--ink-3);margin-bottom:14px">
+      共 ${total} 词${dead?`　·　${dead} 个词从未命中（可考虑停用或删除）`:''}　·　点分类右上 ✎ 改名、排序、合并
+    </div>` + html +
+    `<button class="cat-new" onclick="catAdd('lex')">＋ 新增分类</button>`;
+}
+
+async function toggleLex(id, enabled){
+  const j = await jput('/api/lexicon/'+id,{enabled:!!enabled});
+  if(j.ok){ toast(enabled?'已启用':'已停用'); loadLexicon(); }
+}
+async function delLex(id, word){
+  if(!confirm(`删除词「${word}」？之后打标不再命中它。`)) return;
+  const j = await api('/api/lexicon/'+id,{method:'DELETE'});
+  if(j.ok){ toast('已删除'); loadLexicon(); }
+}
+function addLexWords(preset){
+  const cats = (S.lexOrder || Object.keys(S.lexCats)).filter(c=>c!=='未分类');
+  if(preset && !cats.includes(preset)) cats.unshift(preset);
+  openModal(`<h3>加词${preset?' · '+esc(preset):''}</h3>
+    <div class="field"><label>分类</label>
+      <select id="lwCat">${cats.map(c=>
+        `<option${c===preset?' selected':''}>${esc(c)}</option>`).join('')}
+        <option value="自定义">自定义</option></select></div>
+    <div class="field"><label>词（一行一个，或用逗号分隔）</label>
+      <textarea id="lwWords" rows="7" placeholder="百千万工程
+体育强市
+迎全运"></textarea></div>
+    <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">
+      词越长越优先匹配，所以「群众体育」不会被「体育」抢走。</div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doAddLex()">添加</button>
+    </div>`);
+  setTimeout(()=>{ const el=$('lwWords'); el && el.focus(); },60);
+}
+async function doAddLex(){
+  const category = $('lwCat').value;
+  const words = $('lwWords').value;
+  if(!words.trim()){ toast('没有输入词',true); return; }
+  const j = await jpost('/api/lexicon',{category, words});
+  if(j.ok){
+    closeModal();
+    toast(`新增 ${j.added.length} 词`+(j.skipped.length?`，${j.skipped.length} 个已存在`:''));
+    loadLexicon();
+  }
+}
+/* ═════════ 标签换分类：点一下选，或者直接拖 ═════════ */
+function tagPickCat(ev, scope, id, word, from){
+  if(ev && ev.target && ev.target.closest('.x')) return;   // 点的是 ⊙/✎/×
+  const order = (scope==='lex' ? (S.lexOrder||[]) : (WL.order||[]));
+  const opts = order.map(c=>
+    `<option value="${esc(c)}"${c===from?' selected':''}>${esc(c)}${c===from?'　（当前）':''}</option>`
+  ).join('');
+  openModal(`<h3>移动「${esc(word)}」</h3>
+    <div class="field"><label>归到哪个分类</label>
+      <select id="mvTo">${opts}</select></div>
+    <div style="font-size:11.5px;color:var(--ink-3)">
+      也可以把这个标签直接拖到别的分类块上。</div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doMoveTag('${scope}',${id},'${esc(from)}')">移动</button>
+    </div>`);
+}
+
+async function doMoveTag(scope, id, from){
+  const to = $('mvTo').value;
+  if(to === from){ closeModal(); return; }
+  const j = await jpost(`/api/cats/${scope}/move`, {ids:[id], to});
+  if(!j.ok){ toast(j.error||'移动失败', true); return; }
+  closeModal();
+  if(j.dup && j.dup.length){
+    toast(`「${j.dup[0]}」在「${to}」里已经有了`, true);
+  } else {
+    toast(`已移到「${to}」`);
+  }
+  await reloadScope(scope);
+}
+
+let _dragTag = null;
+
+function tagDragStart(ev, el){
+  if(ev.target && ev.target.closest('.x')){ ev.preventDefault(); return; }
+  _dragTag = {
+    scope: el.dataset.scope,
+    id: +el.dataset.id,
+    from: el.dataset.cat,
+    word: (el.textContent||'').trim().replace(/\s+/g,' '),
+  };
+  el.classList.add('dragging');
+  try{
+    ev.dataTransfer.effectAllowed = 'move';
+    ev.dataTransfer.setData('text/plain', _dragTag.word);
+  }catch(e){}
+}
+
+function tagDragEnd(ev, el){
+  el.classList.remove('dragging');
+  _dragTag = null;
+  document.querySelectorAll('.cat-block.drop-on')
+    .forEach(b=>b.classList.remove('drop-on'));
+}
+
+function catDragOver(ev, el){
+  if(!_dragTag) return;
+  ev.preventDefault();
+  try{ ev.dataTransfer.dropEffect = 'move'; }catch(e){}
+  if(el.dataset.cat !== _dragTag.from) el.classList.add('drop-on');
+}
+
+function catDragLeave(ev, el){
+  if(ev.relatedTarget && el.contains(ev.relatedTarget)) return;
+  el.classList.remove('drop-on');
+}
+
+async function catDrop(ev, el){
+  ev.preventDefault();
+  el.classList.remove('drop-on');
+  const d = _dragTag;
+  if(!d) return;
+  const to = el.dataset.cat;
+  if(!to || to === d.from){ _dragTag = null; return; }
+  _dragTag = null;
+  const j = await jpost(`/api/cats/${d.scope}/move`, {ids:[d.id], to});
+  if(!j.ok){ toast(j.error||'移动失败', true); return; }
+  if(j.dup && j.dup.length){
+    toast(`「${j.dup[0]}」在「${to}」里已经有了`, true); return;
+  }
+  toast(`「${d.word}」→ ${to}`);
+  await reloadScope(d.scope);
+}
+
+/* ═════════ 分类管理（词表 / 校词库共用） ═════════ */
+const SCOPE_CN = {lex:'词表', word:'校词库'};
+
+function scopeOrder(scope){
+  return scope==='lex' ? (S.lexOrder||[]) : (WL.order||[]);
+}
+async function reloadScope(scope){
+  if(scope==='lex') await loadLexicon(); else await loadWordlib();
+}
+
+async function catAdd(scope){
+  openModal(`<h3>新增分类 · ${SCOPE_CN[scope]}</h3>
+    <div class="field"><label>分类名</label>
+      <input id="catName" placeholder="如：政策用语、重点工作"
+        onkeydown="if(event.key==='Enter')doCatAdd('${scope}')"></div>
+    <div style="font-size:11.5px;color:var(--ink-3)">
+      新分类先排在最后，建好后用分类右上角的 ✎ 调顺序。</div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doCatAdd('${scope}')">创建</button>
+    </div>`);
+  setTimeout(()=>{ const el=$('catName'); el && el.focus(); }, 60);
+}
+async function doCatAdd(scope){
+  const name = ($('catName').value||'').trim();
+  if(!name){ toast('分类名不能为空', true); return; }
+  const j = await jpost('/api/cats/'+scope, {name});
+  if(!j.ok){ toast(j.error||'创建失败', true); return; }
+  closeModal();
+  toast(`已创建分类「${name}」`);
+  await reloadScope(scope);
+}
+
+async function catEdit(scope, name){
+  const order = scopeOrder(scope);
+  const idx = order.indexOf(name);
+  const others = order.filter(c=>c!==name && c!=='未分类');
+  const isUnc = name==='未分类';
+  openModal(`<h3>编辑分类 · ${SCOPE_CN[scope]}</h3>
+    <div class="field"><label>名称</label>
+      <input id="catName" value="${esc(name)}" ${isUnc?'disabled':''}
+        onkeydown="if(event.key==='Enter')doCatSave('${scope}','${esc(name)}')">
+      ${isUnc?'<div style="font-size:11px;color:var(--ink-3);margin-top:4px">「未分类」是系统分类，不能改名或删除。</div>':''}</div>
+    <div class="field"><label>排序</label>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button class="btn sm" onclick="catMove('${scope}','${esc(name)}',-1)">↑ 上移</button>
+        <button class="btn sm" onclick="catMove('${scope}','${esc(name)}',1)">↓ 下移</button>
+        <span style="font-size:12px;color:var(--ink-3)">
+          第 ${idx+1} / ${order.length} 位</span>
+      </div></div>
+    ${others.length ? `<div class="field"><label>合并到别的分类</label>
+      <div style="display:flex;gap:6px">
+        <select id="catMergeTo" style="flex:1">
+          ${others.map(c=>`<option>${esc(c)}</option>`).join('')}
+        </select>
+        <button class="btn sm" onclick="doCatMerge('${scope}','${esc(name)}')">合并</button>
+      </div>
+      <div style="font-size:11px;color:var(--ink-3);margin-top:5px">
+        「${esc(name)}」里的词会全部搬过去，重复的自动去重，然后这个分类消失。</div>
+    </div>` : ''}
+    <div class="modal-actions">
+      ${isUnc ? '' : `<button class="btn" style="color:var(--red);
+        border-color:var(--accent-line)" onclick="doCatDel('${scope}','${esc(name)}')">删除分类</button>`}
+      <button class="btn" onclick="closeModal()">取消</button>
+      ${isUnc ? '' : `<button class="btn pri" onclick="doCatSave('${scope}','${esc(name)}')">保存</button>`}
+    </div>`);
+}
+
+async function doCatSave(scope, oldName){
+  const el = $('catName');
+  const newName = (el.value||'').trim();
+  if(!newName){ toast('分类名不能为空', true); return; }
+  if(newName === oldName){ closeModal(); return; }
+  const j = await jput('/api/cats/'+scope, {name: oldName, new_name: newName});
+  if(!j.ok){ toast(j.error||'保存失败', true); return; }
+  closeModal();
+  toast(`已改名为「${newName}」`);
+  await reloadScope(scope);
+}
+
+async function catMove(scope, name, dir){
+  const order = scopeOrder(scope).filter(c=>c!=='未分类');
+  const i = order.indexOf(name);
+  const j = i + dir;
+  if(i < 0 || j < 0 || j >= order.length){ toast('已经在最前面/最后面了'); return; }
+  [order[i], order[j]] = [order[j], order[i]];
+  const r = await jput('/api/cats/'+scope+'/order', {order});
+  if(!r.ok){ toast(r.error||'排序失败', true); return; }
+  await reloadScope(scope);
+  catEdit(scope, name);          // 重开编辑框，位置号跟着刷新
+}
+
+async function doCatMerge(scope, from){
+  const to = $('catMergeTo').value;
+  if(!to || to===from) return;
+  if(!confirm(`把「${from}」里的词全部并进「${to}」，然后删掉「${from}」分类。\n\n确定？`)) return;
+  const j = await jpost('/api/cats/'+scope+'/merge', {from, to});
+  if(!j.ok){ toast(j.error||'合并失败', true); return; }
+  closeModal();
+  toast(`已合并进「${to}」，搬过去 ${j.moved} 个词`);
+  await reloadScope(scope);
+}
+
+async function doCatDel(scope, name){
+  if(!confirm(`删除分类「${name}」？\n\n分类里还有词会被拒绝——先合并或删词。`)) return;
+  const j = await api('/api/cats/'+scope, {method:'DELETE',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name})});
+  if(!j.ok){ toast(j.error||'删除失败', true); return; }
+  closeModal();
+  toast(`已删除分类「${name}」`);
+  await reloadScope(scope);
+}
+
+function exportLex(){ window.location = '/api/lexicon/export'; }
+function importLex(mode){
+  if(mode==='replace' && !confirm('还原会用备份文件覆盖整张打标词表，现有词条全部删除。\n\n确定继续？')) return;
+  pickJSON(async (data, name)=>{
+    data.mode = mode;
+    const j = await jpost('/api/lexicon/import', data);
+    if(!j.ok){ toast(j.error || '导入失败', true); return; }
+    toast(`${mode==='replace'?'还原':'导入'}完成：新增 ${j.added}，更新 ${j.updated}，现共 ${j.total} 条`);
+    loadLexicon();
+  });
+}
+async function testLexicon(){
+  const text = $('lexTest').value.trim();
+  if(!text){ toast('先输一段文字',true); return; }
+  const j = await api('/api/lexicon/test?text='+encodeURIComponent(text));
+  const out = $('lexTestOut');
+  if(!j.ok){ out.innerHTML=''; return; }
+  out.innerHTML = j.tags.length
+    ? j.tags.map(t=>`<span class="chip accent">${esc(t.name)} <span style="opacity:.6">${t.score}</span></span>`).join('')
+    : `<span style="font-size:12px;color:var(--ink-3)">没有命中任何词</span>`;
+}
+
+/* ═════════ 旧稿 ═════════ */
+async function legacySearch(){
+  const q=$('legacyQ').value.trim();
+  if(!q){ loadLegacyProjects(); return; }
+  const j = await api('/api/legacy/search?q='+encodeURIComponent(q));
+  const g=$('legacyGrid'); if(!j.ok) return;
+  if(!(j.results||[]).length){ g.innerHTML=`<div class="empty"><b>没找到</b></div>`; return; }
+  g.innerHTML = (j.results||[]).map(r=>`
+    <div class="card" style="cursor:pointer" onclick="previewLegacy('${esc(r.abs_path)}')">
+      <div class="card-h"><div class="card-title">${esc(r.filename)}</div></div>
+      <div class="card-foot">
+        <span class="chip blue">${esc(r.kind)}</span>
+        ${r.version_hint?`<span class="chip">v${r.version_hint}</span>`:''}
+        <span class="chip" style="font-size:10.5px">${esc((r.project_dir||'').split('/').pop()||'')}</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--ink-3);margin-top:8px;line-height:1.6">${r.snip||''}</div>
+    </div>`).join('');
+}
+async function loadLegacyProjects(){
+  const j = await api('/api/legacy/projects');
+  const g=$('legacyGrid'); if(!j.ok) return;
+  g.innerHTML=`<div style="font-size:12px;color:var(--ink-3);grid-column:1/-1;margin-bottom:6px">
+    共 ${j.total} 个项目目录（按日期倒序，显示前 80）</div>` +
+    (j.projects||[]).slice(0,80).map(p=>`
+      <div class="card" style="cursor:pointer" onclick="previewLegacyProject('${esc(p.dir)}')">
+        <div class="card-h"><div class="card-title">${esc(p.name)}</div>
+          <span class="chip">${p.count} 文件</span></div>
+        <div class="card-foot"><span class="chip" style="font-size:10.5px">${p.doc_date}</span></div>
+      </div>`).join('');
+}
+async function previewLegacy(path){
+  const j = await api('/api/legacy/file?path='+encodeURIComponent(path));
+  if(!j.ok) return;
+  openModal(`<h3 style="font-size:14px">${esc(j.filename)}</h3>
+    <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:10px">提取方式：${j.method}</div>
+    <pre style="white-space:pre-wrap;font-size:12px;line-height:1.85;max-height:50vh;
+      overflow-y:auto;background:var(--surface-2);padding:13px;border-radius:8px">${esc(j.text.slice(0,12000))}</pre>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">关闭</button></div>`);
+}
+async function previewLegacyProject(dir){
+  const j = await api('/api/legacy/projects');
+  if(!j.ok) return;
+  const p = j.projects.find(x=>x.dir===dir); if(!p) return;
+  // 副本：勾选与版本号只改本地状态，不动服务端数据
+  window._adopt = {
+    dir: p.dir, name: p.name, doc_date: p.doc_date, toMd: true,
+    files: (p.files||[]).map((f,i)=>({
+      abs_path: f.abs_path, filename: f.filename, kind: f.kind,
+      chain_pos: f.chain_pos, checked: f.kind !== 'material',
+      vnum: null,          // null = 未指定，按勾选顺序自动编号
+    })),
+  };
+  renderAdopt();
+}
+
+function renderAdopt(){
+  const A = window._adopt; if(!A) return;
+  const checked = A.files.filter(f=>f.checked);
+  const nChecked = checked.length;
+
+  const rows = A.files.map((f, i)=>{
+    const isCk = f.checked;
+    // 自动编号预览：按勾选顺序
+    let auto = '';
+    if(isCk){
+      const pos = checked.indexOf(f);
+      auto = f.vnum != null ? `v${f.vnum}` : `v${pos+1}`;
+    }
+    return `<div style="display:flex;gap:9px;align-items:center;padding:9px 10px;
+        border-radius:7px;margin-bottom:5px;
+        background:${isCk?'var(--surface-2)':'transparent'};
+        border:1px solid ${isCk?'var(--line)':'transparent'};
+        opacity:${isCk?1:.45}">
+      <input type="checkbox" ${isCk?'checked':''}
+        onchange="adoptCheck(${i}, this.checked)"
+        style="accent-color:var(--accent);flex-shrink:0;cursor:pointer">
+      <span class="chip" style="font-size:10px;flex-shrink:0">${esc(f.kind)}</span>
+      <span style="font-size:12.5px;flex:1;min-width:0;overflow:hidden;
+        text-overflow:ellipsis;white-space:nowrap"
+        title="${esc(f.filename)}">${esc(f.filename)}</span>
+      ${isCk?`
+        <input type="number" min="1" max="99" value="${f.vnum != null ? f.vnum : ''}"
+          placeholder="${auto}" title="留空按勾选顺序自动编号"
+          onchange="adoptSetV(${i}, this.value)"
+          style="width:52px;padding:3px 6px;border-radius:5px;text-align:center;
+                 border:1px solid var(--line);background:var(--surface);
+                 font-size:12px;font-variant-numeric:tabular-nums">
+        <div style="display:flex;flex-direction:column;gap:1px;flex-shrink:0">
+          <button class="btn sm ghost" style="padding:0 4px;line-height:1;height:13px"
+            onclick="adoptMove(${i},-1)" title="上移">▲</button>
+          <button class="btn sm ghost" style="padding:0 4px;line-height:1;height:13px"
+            onclick="adoptMove(${i},1)" title="下移">▼</button>
+        </div>`:''}
+      <button class="btn sm ghost" style="flex-shrink:0"
+        onclick="previewLegacy('${esc(f.abs_path)}')" title="看内容">👁</button>
+    </div>`;
+  }).join('');
+
+  // 版本号冲突检测
+  const nums = checked.filter(f=>f.vnum!=null).map(f=>f.vnum);
+  const dup = nums.length !== new Set(nums).size;
+  const dupAuto = checked.filter(f=>f.vnum==null).map((f,i)=>i+1).length;
+
+  openModal(`<h3 style="font-size:15px">导入旧稿 · ${esc(A.name)}</h3>
+    <div class="field">
+      <label>项目名</label>
+      <input id="adName" value="${esc(A.name)}">
+    </div>
+    <div class="field">
+      <label>日期</label>
+      <input id="adDate" value="${esc(A.doc_date)}" placeholder="YYYYMMDD">
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin:14px 0 8px">
+      <span style="font-size:12.5px;font-weight:600">选择文件与版本号</span>
+      <span class="chip">已选 ${nChecked} / ${A.files.length}</span>
+      <button class="btn sm ghost" style="margin-left:auto"
+        onclick="adoptAll(true)">全选</button>
+      <button class="btn sm ghost" onclick="adoptAll(false)">全不选</button>
+    </div>
+    <label style="display:flex;gap:8px;align-items:flex-start;padding:10px 12px;
+        border-radius:7px;background:var(--surface-2);border:1px solid var(--line);
+        margin-bottom:10px;cursor:pointer">
+      <input type="checkbox" id="adToMd" ${A.toMd?'checked':''}
+        onchange="adoptToggleMd(this.checked)"
+        style="accent-color:var(--accent);margin-top:2px;flex-shrink:0">
+      <div style="flex:1">
+        <div style="font-size:12.5px;font-weight:550;margin-bottom:2px">
+          自动转成 Markdown 结构</div>
+        <div style="font-size:11.5px;color:var(--ink-3);line-height:1.65">
+          把「一、」「（一）」「1.」识别成标题层级，导入后可直接按 md 编辑与出 docx。
+          关掉则按纯文本导入，编辑器不解析任何标记。</div>
+      </div>
+    </label>
+    <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:8px;line-height:1.7">
+      勾选要导入的文件；版本号留空则按勾选顺序自动编号 v1、v2…。
+      用 ▲▼ 调整顺序，也可直接填数字指定。
+    </div>
+    ${dup?`<div style="font-size:11.5px;color:var(--red);margin-bottom:8px">
+      ⚠ 版本号有重复，请调整后再导入</div>`:''}
+    <div style="max-height:46vh;overflow-y:auto;margin-bottom:14px">${rows}</div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doAdopt()" ${nChecked?'':'disabled'}>
+        导入 ${nChecked} 个版本</button>
+    </div>`);
+}
+
+function adoptToggleMd(on){
+  const A = window._adopt; if(!A) return;
+  A.toMd = on;
+}
+
+function adoptCheck(i, on){
+  const A = window._adopt; if(!A) return;
+  A.files[i].checked = on;
+  if(!on) A.files[i].vnum = null;
+  renderAdopt();
+}
+function adoptAll(on){
+  const A = window._adopt; if(!A) return;
+  A.files.forEach(f=>{ f.checked = on; if(!on) f.vnum = null; });
+  renderAdopt();
+}
+function adoptSetV(i, val){
+  const A = window._adopt; if(!A) return;
+  const n = parseInt(val, 10);
+  A.files[i].vnum = (isNaN(n) || n < 1) ? null : n;
+  renderAdopt();
+}
+function adoptMove(i, delta){
+  const A = window._adopt; if(!A) return;
+  const j = i + delta;
+  if(j < 0 || j >= A.files.length) return;
+  const t = A.files[i]; A.files[i] = A.files[j]; A.files[j] = t;
+  renderAdopt();
+}
+
+async function doAdopt(){
+  const A = window._adopt; if(!A) return;
+  const name = ($('adName').value||'').trim() || A.name;
+  const doc_date = ($('adDate').value||'').trim();
+
+  // 组装：只取勾选的，按当前顺序，落实版本号
+  const picked = A.files.filter(f=>f.checked);
+  if(!picked.length){ toast('没有勾选文件', true); return; }
+
+  // 先分配显式指定的，再给没指定的补齐（跳过已占用的号）
+  const used = new Set();
+  picked.forEach(f=>{ if(f.vnum != null) used.add(f.vnum); });
+
+  // 检查显式版本号是否冲突
+  const explicit = picked.filter(f=>f.vnum != null).map(f=>f.vnum);
+  if(explicit.length !== new Set(explicit).size){
+    toast('版本号有重复', true); return;
+  }
+
+  let next = 1;
+  const files = picked.map(f=>{
+    let v;
+    if(f.vnum != null){ v = f.vnum; }
+    else {
+      while(used.has(next)) next++;
+      v = next; used.add(v); next++;
+    }
+    return { abs_path: f.abs_path, vnum: v, note: f.kind || '' };
+  }).sort((a,b)=>a.vnum - b.vnum);
+
+  const r = await jpost('/api/legacy/adopt', {
+    name, doc_date, dir: A.dir,
+    doc_type: '', to_md: A.toMd,
+    files,
+  });
+  if(r.ok){
+    closeModal();
+    window._adopt = null;
+    const cv = r.convert || {};
+    const detail = (r.fmt === 'md' && (cv.h1 || cv.h2))
+      ? `，转换标题 ${(cv.title||0)+(cv.h1||0)+(cv.h2||0)+(cv.h4||0)} 处`
+      : '';
+    toast(`已导入 ${r.versions} 个版本（v1–v${r.versions}）${detail}`);
+    loadProjects(); loadMeta();
+  }
+}
+
+/* ═════════ 技法 ═════════ */
+async function loadTechnique(docType){
+  if(!docType) return;
+  window._docType = docType;
+}
+
+/* ═════════ 启动 ═════════ */
+(async function(){
+  await loadMeta();
+  await loadProjects();
+  MD.init();
+  onEdit = ()=>{ updateFoot(); scheduleWordCheck(); scheduleDraftSave(); };
+  setTimeout(()=>scheduleWordCheck(), 300);
+  // 深链：?doc=2&ver=17 打开指定稿/版本（排查与分享用）
+  try{
+    const q = new URLSearchParams(location.search);
+    const did = q.get('doc');
+    if(did){
+      const dj = await api('/api/docs/'+did);
+      if(dj.ok){
+        const pj = await api('/api/projects/'+dj.doc.project_id);
+        S.cur = dj.doc.project_id;
+        if(pj.ok){ S.proj = pj.project; S.docs = pj.docs || []; }
+        S.doc = dj.doc; S.versions = dj.versions || [];
+        const want = q.get('ver');
+        S.ver = want
+          ? (S.versions.find(v=>String(v.id)===want) || S.versions[S.versions.length-1])
+          : S.versions[S.versions.length-1];
+        $('docTitle').textContent = dj.doc.title;
+        renderDocSwitch(); renderProjects();
+        await loadVersionBody();
+        renderVersions();
+        loadMaterials();
+      }
+    }
+  }catch(e){ console.warn('deep link', e); }
+})();
+</script>
+</body>
+</html>
