@@ -6,9 +6,8 @@ seed/words.json
 *.db-wal
 *.db-shm
 
-# 含真实稿件与词条的截图
+# 本地截图（含真实稿件与词条）
 截图/
-docs/screenshots/local/
 
 # ── 运行时产物 ────────────────────────────────────────
 __pycache__/

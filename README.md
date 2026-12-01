@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo-256.png" width="112" alt="文墨">
+  <img src="web/logo-256.png" width="112" alt="文墨">
 </p>
 
 <h1 align="center">文墨 · 公文写作台</h1>
