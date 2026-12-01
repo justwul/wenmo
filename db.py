@@ -298,34 +298,6 @@ MIGRATIONS = [
 ]
 
 
-# 术语统一（一次性）：早期版本把活动类词条归在「赛事」下，现在统一叫「活动」。
-# 放在建表之后跑，已迁移过的库不受影响。
-TERM_MIGRATIONS = [
-    ("lexicon", "category", "赛事", "活动"),
-    ("category", "name", "赛事", "活动"),
-    ("wordlist", "category", "赛事名称", "活动名称"),
-    ("category", "name", "赛事名称", "活动名称"),
-]
-
-
-def _migrate_terms(conn):
-    fixed = []
-    for table, col, old, new in TERM_MIGRATIONS:
-        try:
-            cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
-            if not cols or col not in cols:
-                continue
-            n = conn.execute(
-                f"UPDATE {table} SET {col}=? WHERE {col}=?", (new, old)).rowcount
-            if n:
-                fixed.append(f"{table}.{col}: {old}→{new} ×{n}")
-        except sqlite3.Error:
-            pass
-    if fixed:
-        conn.commit()
-    return fixed
-
-
 def _migrate(conn):
     fixed = []
     for table, col, decl in MIGRATIONS:
@@ -352,9 +324,6 @@ def init_db():
     fixed = _migrate(conn)
     if fixed:
         print("已补列:", ", ".join(fixed))
-    terms = _migrate_terms(conn)
-    if terms:
-        print("已统一术语:", ", ".join(terms))
     return conn
 
 
