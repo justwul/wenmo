@@ -12,7 +12,8 @@ import sys
 import time
 from urllib.parse import quote
 
-from flask import Flask, jsonify, request, send_file, send_from_directory
+from flask import (Flask, Response, jsonify, request, send_file,
+                    send_from_directory)
 
 import agent
 import catman
@@ -165,6 +166,37 @@ def api_agent_chat():
     except agent.AgentError as e:
         return err(str(e), 502)
     return ok(**r)
+
+
+@app.route("/api/agent/stream", methods=["POST"])
+def api_agent_stream():
+    """流式对话：SSE 把思考、工具调用、正文增量一路推给前端。"""
+    d = request.get_json(force=True) or {}
+    msgs = d.get("messages") or []
+    if not isinstance(msgs, list) or not msgs:
+        return err("没有对话内容")
+    clean = []
+    for m in msgs[-40:]:
+        role = m.get("role")
+        if role in ("user", "assistant") and (m.get("content") or "").strip():
+            clean.append({"role": role, "content": str(m["content"])[:40000]})
+    if not clean:
+        return err("没有有效的对话内容")
+
+    def gen():
+        try:
+            for ev in agent.chat_stream(clean):
+                yield "data: " + json.dumps(ev, ensure_ascii=False) + "\n\n"
+        except Exception as e:                        # noqa: BLE001
+            yield "data: " + json.dumps(
+                {"type": "error", "message": f"服务端异常：{e}"},
+                ensure_ascii=False) + "\n\n"
+        yield "data: [DONE]\n\n"
+
+    resp = Response(gen(), mimetype="text/event-stream")
+    resp.headers["Cache-Control"] = "no-cache"
+    resp.headers["X-Accel-Buffering"] = "no"
+    return resp
 
 
 @app.route("/api/agent/config", methods=["POST"])

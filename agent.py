@@ -568,6 +568,181 @@ def chat(messages, max_rounds=None):
             "steps": steps, "usage": usage, "model": cfg["model"]}
 
 
+def _request_stream(payload, key):
+    """打开 SSE 流，逐行吐 (event_dict)。"""
+    req = urllib.request.Request(
+        payload.get("_endpoint") or ENDPOINT,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {key}",
+            "Accept": "text/event-stream",
+        },
+        method="POST")
+    try:
+        resp = urllib.request.urlopen(req, timeout=300)
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            detail = e.read().decode("utf-8")[:400]
+        except Exception:
+            pass
+        raise AgentError(f"接口返回 {e.code}：{detail}") from e
+    except urllib.error.URLError as e:
+        raise AgentError(f"连不上接口：{e.reason}") from e
+
+    for raw in resp:
+        line = raw.decode("utf-8", "ignore").strip()
+        if not line or not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if data == "[DONE]":
+            break
+        try:
+            yield json.loads(data)
+        except ValueError:
+            continue
+
+
+def chat_stream(messages, max_rounds=None):
+    """流式跑一轮对话，边跑边吐事件。
+
+    事件：
+      {"type":"thinking"}                    开始请求模型
+      {"type":"tool_start","name","label"}   要调工具了
+      {"type":"tool_end","name","ok","summary"}
+      {"type":"token","text"}                正文增量
+      {"type":"round"}                       一轮工具结束、准备下一轮
+      {"type":"done","usage","model"}
+      {"type":"error","message"}
+    """
+    key = get_key()
+    if not key:
+        yield {"type": "error", "message": "还没配置 API Key，先到「设置 → AI」里填一个"}
+        return
+
+    cfg = config()
+    rounds = max_rounds or cfg["max_rounds"]
+    base = (paths.setting("ai") or {}).get("base_url") or ENDPOINT
+    msgs = [{"role": "system", "content": system_prompt()}] + list(messages)
+    usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+    model = cfg["model"]
+
+    for _ in range(rounds):
+        payload = {
+            "model": cfg["model"],
+            "messages": msgs,
+            "tools": TOOLS,
+            "tool_choice": "auto",
+            "temperature": cfg["temperature"],
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            "_endpoint": base,
+        }
+        if cfg["thinking"] == "enabled":
+            payload["thinking"] = {"type": "enabled"}
+            payload["reasoning_effort"] = cfg["reasoning"]
+        else:
+            payload["thinking"] = {"type": "disabled"}
+
+        yield {"type": "thinking"}
+
+        content_parts = []
+        calls = {}          # index -> {id, name, args}
+        try:
+            for chunk in _request_stream(payload, key):
+                if chunk.get("model"):
+                    model = chunk["model"]
+                u = chunk.get("usage")
+                if u:
+                    for k in usage:
+                        usage[k] += int(u.get(k) or 0)
+                for ch in chunk.get("choices") or []:
+                    delta = ch.get("delta") or {}
+                    piece = delta.get("content")
+                    if piece:
+                        content_parts.append(piece)
+                        yield {"type": "token", "text": piece}
+                    for tc in delta.get("tool_calls") or []:
+                        idx = tc.get("index", 0)
+                        slot = calls.setdefault(
+                            idx, {"id": "", "name": "", "args": ""})
+                        if tc.get("id"):
+                            slot["id"] = tc["id"]
+                        fn = tc.get("function") or {}
+                        if fn.get("name"):
+                            slot["name"] = fn["name"]
+                        if fn.get("arguments"):
+                            slot["args"] += fn["arguments"]
+        except AgentError as e:
+            yield {"type": "error", "message": str(e)}
+            return
+
+        text = "".join(content_parts)
+
+        if not calls:
+            yield {"type": "done", "usage": usage, "model": model}
+            return
+
+        # 有工具调用：正文先留着，执行完再继续
+        tool_calls = []
+        for idx in sorted(calls):
+            c = calls[idx]
+            tool_calls.append({
+                "id": c["id"] or f"call_{idx}",
+                "type": "function",
+                "function": {"name": c["name"], "arguments": c["args"] or "{}"},
+            })
+        msgs.append({"role": "assistant", "content": text,
+                     "tool_calls": tool_calls})
+
+        for c in tool_calls:
+            name = c["function"]["name"]
+            try:
+                args = json.loads(c["function"]["arguments"] or "{}")
+            except ValueError:
+                args = {}
+            yield {"type": "tool_start", "name": name, "label": TOOL_LABEL.get(name, name)}
+            fn_impl = TOOL_IMPL.get(name)
+            if not fn_impl:
+                result = {"error": f"没有这个工具：{name}"}
+            else:
+                try:
+                    result = fn_impl(**args)
+                except TypeError as e:
+                    result = {"error": f"参数不对：{e}"}
+                except Exception as e:
+                    result = {"error": f"执行失败：{e}"}
+            ok = not (isinstance(result, dict) and result.get("error"))
+            summary = _summarize(name, result)
+            yield {"type": "tool_end", "name": name, "ok": ok,
+                   "summary": summary}
+            msgs.append({"role": "tool", "tool_call_id": c["id"],
+                         "content": json.dumps(result, ensure_ascii=False)[:60000]})
+
+        yield {"type": "round"}
+
+    yield {"type": "error",
+           "message": "工具调用轮数达到上限，先停在这里。"}
+
+
+# 工具的中文说明，前端显示用
+TOOL_LABEL = {
+    "list_projects": "查看项目",
+    "list_docs": "查看文档",
+    "list_versions": "查看版本链",
+    "read_version": "读取稿件",
+    "write_version": "写入新版本",
+    "search_materials": "搜索素材",
+    "read_material": "读取素材",
+    "save_material": "保存素材",
+    "web_search": "联网搜索",
+    "fetch_url": "读取网页",
+    "list_words": "查看词表",
+    "add_words": "添加词条",
+    "check_text": "校对文字",
+}
+
 def _summarize(name, result):
     """给前端显示的一行工具结果摘要。"""
     if isinstance(result, dict) and result.get("error"):

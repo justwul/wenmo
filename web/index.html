@@ -458,8 +458,78 @@ button{cursor:pointer;border:none;background:none}
 }
 .ai-tip button:hover{border-color:var(--accent);color:var(--accent)}
 
+/* AI：思考动效、工具进度、正文 md 渲染 */
+@keyframes ai-blink{
+  0%,80%,100%{opacity:.25;transform:translateY(0)}
+  40%{opacity:1;transform:translateY(-2px)}
+}
+.ai-dots{display:inline-flex;gap:3px;align-items:center;height:14px;vertical-align:-2px}
+.ai-dots i{
+  width:5px;height:5px;border-radius:50%;background:var(--ink-3);
+  animation:ai-blink 1.3s infinite ease-in-out;
+}
+.ai-dots i:nth-child(2){animation-delay:.18s}
+.ai-dots i:nth-child(3){animation-delay:.36s}
+
+@keyframes ai-spin{to{transform:rotate(360deg)}}
+.ai-spin{
+  width:11px;height:11px;border-radius:50%;flex-shrink:0;
+  border:1.5px solid var(--line);border-top-color:var(--accent);
+  animation:ai-spin .7s linear infinite;
+}
+.ai-step .ok-mark{color:var(--green);font-size:11px;margin-left:auto}
+.ai-step.running{color:var(--ink-2);border-color:var(--accent-line)}
+.ai-step.running .t{color:var(--accent)}
+
+.ai-cursor{
+  display:inline-block;width:2px;height:13px;background:var(--accent);
+  vertical-align:-2px;margin-left:1px;animation:ai-carets 1s steps(1) infinite;
+}
+@keyframes ai-carets{50%{opacity:0}}
+
+/* 气泡里的 Markdown 排版 */
+.ai-bubble.md{white-space:normal}
+.ai-bubble.md p{margin:0 0 .62em}
+.ai-bubble.md p:last-child{margin-bottom:0}
+.ai-bubble.md h1,.ai-bubble.md h2,.ai-bubble.md h3,.ai-bubble.md h4{
+  font-size:13.5px;font-weight:650;margin:.9em 0 .4em;line-height:1.5;
+}
+.ai-bubble.md h1{font-size:15px}
+.ai-bubble.md h2{font-size:14px}
+.ai-bubble.md h1:first-child,.ai-bubble.md h2:first-child{margin-top:0}
+.ai-bubble.md ul,.ai-bubble.md ol{margin:.3em 0 .7em;padding-left:1.35em}
+.ai-bubble.md li{margin-bottom:.22em}
+.ai-bubble.md strong{font-weight:650;color:var(--ink)}
+.ai-bubble.md em{font-style:italic}
+.ai-bubble.md code{
+  font-family:ui-monospace,Menlo,monospace;font-size:11.5px;
+  background:var(--surface-3);padding:1px 5px;border-radius:4px;
+}
+.ai-bubble.md pre{
+  background:var(--surface-3);padding:9px 11px;border-radius:7px;
+  overflow-x:auto;margin:.5em 0 .7em;
+}
+.ai-bubble.md pre code{background:none;padding:0;font-size:11.5px;line-height:1.7}
+.ai-bubble.md blockquote{
+  margin:.5em 0;padding:2px 0 2px 10px;border-left:2px solid var(--accent-line);
+  color:var(--ink-2);
+}
+.ai-bubble.md hr{border:none;border-top:1px solid var(--line);margin:.8em 0}
+.ai-bubble.md a{color:var(--accent);text-decoration:underline}
+.ai-bubble.md table{border-collapse:collapse;margin:.5em 0;font-size:12px}
+.ai-bubble.md th,.ai-bubble.md td{
+  border:1px solid var(--line);padding:4px 8px;text-align:left;
+}
+.ai-bubble.md th{background:var(--surface-3);font-weight:600}
+
 /* 设置页 */
-.set-wrap{flex:1;overflow-y:auto;padding:22px 26px}
+.set-wrap{flex:1;overflow-y:auto;padding:24px 30px 40px}
+.set-grid{
+  display:grid;gap:16px;max-width:1180px;
+  grid-template-columns:repeat(auto-fit,minmax(430px,1fr));
+  align-items:start;
+}
+.set-col{display:flex;flex-direction:column;gap:16px;min-width:0}
 .set-tabs{display:flex;gap:4px;margin-bottom:18px}
 .set-tab{
   padding:7px 15px;border-radius:8px;font-size:13px;cursor:pointer;
@@ -470,12 +540,12 @@ button{cursor:pointer;border:none;background:none}
 .set-tab:hover{color:var(--accent)}
 .set-card{
   background:var(--surface);border:1px solid var(--line);border-radius:11px;
-  padding:18px 20px;margin-bottom:16px;max-width:720px;
+  padding:18px 20px;
 }
 .set-card h4{font-size:13.5px;font-weight:650;margin-bottom:14px}
 .set-row{display:flex;gap:10px;align-items:flex-start;margin-bottom:13px}
 .set-row label{
-  width:110px;flex-shrink:0;font-size:12.5px;color:var(--ink-2);padding-top:8px;
+  width:96px;flex-shrink:0;font-size:12.5px;color:var(--ink-2);padding-top:8px;
 }
 .set-row .ctl{flex:1;min-width:0}
 .set-row input,.set-row select,.set-row textarea{
@@ -1080,11 +1150,6 @@ mark.wl-mark.neg{
   <!-- ═════════ 设置视图 ═════════ -->
   <div class="view" id="view-settings">
     <div class="set-wrap">
-      <div class="set-tabs">
-        <button class="set-tab on" data-tab="basic" onclick="setTab('basic')">基本信息</button>
-        <button class="set-tab" data-tab="ai" onclick="setTab('ai')">AI 设置</button>
-        <button class="set-tab" data-tab="about" onclick="setTab('about')">关于</button>
-      </div>
       <div id="setBody"></div>
     </div>
   </div>
@@ -3383,6 +3448,84 @@ function aiClear(){
   renderAi();
 }
 
+/* 轻量 Markdown 渲染：够 AI 回复用，不引第三方库。逐行解析，比正则平铺稳。 */
+function mdToHtml(src){
+  const lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  let para = [], list = null, i = 0;
+
+  const inline = (t)=> esc(t)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+             '<a href="$2" target="_blank">$1</a>');
+
+  const flushPara = ()=>{
+    if(!para.length) return;
+    out.push('<p>' + para.map(inline).join('<br>') + '</p>');
+    para = [];
+  };
+  const flushList = ()=>{
+    if(!list) return;
+    out.push(`<${list.type}>` +
+      list.items.map(x=>`<li>${inline(x)}</li>`).join('') +
+      `</${list.type}>`);
+    list = null;
+  };
+
+  while(i < lines.length){
+    const line = lines[i].replace(/\s+$/, '');
+
+    if(/^```/.test(line)){                    // 代码块
+      flushPara(); flushList();
+      const buf = [];
+      i++;
+      while(i < lines.length && !/^```/.test(lines[i])){ buf.push(lines[i]); i++; }
+      i++;
+      out.push('<pre><code>' + esc(buf.join('\n')) + '</code></pre>');
+      continue;
+    }
+    if(!line.trim()){ flushPara(); flushList(); i++; continue; }
+
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if(h){
+      flushPara(); flushList();
+      const lv = Math.min(h[1].length, 4);
+      out.push(`<h${lv}>${inline(h[2])}</h${lv}>`);
+      i++; continue;
+    }
+    if(/^(-{3,}|\*{3,})$/.test(line)){
+      flushPara(); flushList(); out.push('<hr>'); i++; continue;
+    }
+    if(/^>\s?/.test(line)){
+      flushPara(); flushList();
+      const buf = [];
+      while(i < lines.length && /^>\s?/.test(lines[i])){
+        buf.push(lines[i].replace(/^>\s?/, '')); i++;
+      }
+      out.push('<blockquote>' + buf.map(inline).join('<br>') + '</blockquote>');
+      continue;
+    }
+
+    const ul = line.match(/^\s*[-*+]\s+(.*)$/);
+    const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if(ul || ol){
+      flushPara();
+      const type = ul ? 'ul' : 'ol';
+      if(!list || list.type !== type){ flushList(); list = {type, items: []}; }
+      list.items.push((ul || ol)[1]);
+      i++; continue;
+    }
+
+    flushList();
+    para.push(line);
+    i++;
+  }
+  flushPara(); flushList();
+  return out.join('');
+}
+
 function renderAi(){
   const box = $('aiBody');
   if(!AI.msgs.length){
@@ -3397,17 +3540,37 @@ function renderAi(){
     </div>`;
     return;
   }
-  box.innerHTML = AI.msgs.map(m=>{
+  box.innerHTML = AI.msgs.map((m, mi)=>{
     if(m.role === 'user'){
       return `<div class="ai-msg user"><div class="ai-bubble">${esc(m.content)}</div></div>`;
     }
-    const steps = (m.steps||[]).map(s=>
-      `<div class="ai-step${s.ok?'':' bad'}">
-         <span class="t">${esc(s.tool)}</span><span>${esc(s.summary||'')}</span>
-       </div>`).join('');
-    return `<div class="ai-msg bot">
+    const steps = (m.steps||[]).map(st=>{
+      if(st.running){
+        return `<div class="ai-step running">
+          <span class="ai-spin"></span>
+          <span class="t">${esc(st.label||st.tool)}</span>
+          <span style="color:var(--ink-3)">正在${esc(st.label||st.tool)}…</span>
+        </div>`;
+      }
+      return `<div class="ai-step${st.ok?'':' bad'}">
+        <span class="t">${esc(st.label||st.tool)}</span>
+        <span>${esc(st.summary||'')}</span>
+        ${st.ok?'<span class="ok-mark">✓</span>':''}
+      </div>`;
+    }).join('');
+
+    let body = '';
+    if(m.pending && !m.content){
+      body = `<div class="ai-bubble"><span class="ai-dots"><i></i><i></i><i></i></span>
+        <span style="color:var(--ink-3);font-size:12px;margin-left:6px">思考中…</span></div>`;
+    } else {
+      const html = mdToHtml(m.content||'');
+      body = `<div class="ai-bubble${html?' md':''}">${html}${m.pending?'<span class="ai-cursor"></span>':''}</div>`;
+    }
+
+    return `<div class="ai-msg bot" id="aiMsg${mi}">
       ${steps?`<div class="ai-steps">${steps}</div>`:''}
-      <div class="ai-bubble">${esc(m.content||'')}</div>
+      ${body}
       ${m.usage?`<div style="font-size:10.5px;color:var(--ink-3);margin-top:5px">
          ${m.usage.total_tokens||0} tokens</div>`:''}
     </div>`;
@@ -3427,58 +3590,112 @@ async function aiSend(){
   const text = (el.value||'').trim();
   if(!text) return;
   el.value = ''; aiGrow(el);
+
   AI.msgs.push({role:'user', content:text});
-  AI.msgs.push({role:'bot', content:'', steps:[], pending:true});
+  const bot = {role:'bot', content:'', steps:[], pending:true};
+  AI.msgs.push(bot);
   renderAi();
   AI.busy = true;
   $('aiSend').disabled = true;
 
-  // 把当前稿件作为上下文带上
-  const hist = AI.msgs.filter(m=>!m.pending && (m.role==='user'||m.role==='bot'))
+  const hist = AI.msgs
+    .filter(m=>!m.pending && (m.role==='user'||m.role==='bot'))
     .map(m=>({role: m.role==='user'?'user':'assistant', content:m.content}));
 
   let ctx = '';
   if(S.doc && S.ver){
     ctx = `\n\n【当前打开的稿件】文档 id=${S.doc.id}「${S.doc.title}」，正在看 v${S.ver.n}（版本 id=${S.ver.id}）。`;
   }
-
-  const payload = hist.slice();
-  // 把当前稿件上下文附在最后一条用户消息上，模型才知道「这篇」指哪篇
-  if(payload.length && ctx){
-    payload[payload.length-1] = {
-      role:'user',
-      content: payload[payload.length-1].content + ctx,
-    };
+  if(hist.length && ctx){
+    hist[hist.length-1] = {role:'user', content: hist[hist.length-1].content + ctx};
   }
 
+  let wrote = false;
   try{
-    const j = await jpost('/api/agent/chat', {messages: payload});
-    const last = AI.msgs[AI.msgs.length-1];
-    last.pending = false;
-    if(!j.ok){
-      last.content = '出错了：' + (j.error || '未知错误');
-    } else {
-      last.content = j.reply || '（没有返回内容）';
-      last.steps = j.steps || [];
-      last.usage = j.usage;
-      if((j.steps||[]).some(s=>/^write_version|save_material|add_words/.test(s.tool))){
-        loadMeta();
-        if(typeof loadSnippets === 'function') loadSnippets();
+    const resp = await fetch('/api/agent/stream', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({messages: hist}),
+    });
+    if(!resp.ok || !resp.body){
+      let msg = '请求失败';
+      try{ const j = await resp.json(); msg = j.error || msg; }catch(e){}
+      bot.pending = false; bot.content = '出错了：' + msg;
+      renderAi(); return;
+    }
+
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+
+    const apply = (ev)=>{
+      switch(ev.type){
+        case 'thinking':
+          if(!bot.content && !bot.steps.some(s=>s.running)) renderAi();
+          break;
+        case 'tool_start':
+          bot.steps.push({tool:ev.name, label:ev.label, running:true});
+          renderAi();
+          break;
+        case 'tool_end': {
+          const st = [...bot.steps].reverse().find(x=>x.tool===ev.name && x.running);
+          if(st){ st.running = false; st.ok = ev.ok; st.summary = ev.summary; }
+          renderAi();
+          break;
+        }
+        case 'token':
+          bot.content += ev.text;
+          renderAi();
+          break;
+        case 'done':
+          bot.usage = ev.usage;
+          bot.pending = false;
+          renderAi();
+          break;
+        case 'error':
+          bot.pending = false;
+          bot.content = (bot.content ? bot.content + '\n\n' : '') + '出错了：' + ev.message;
+          renderAi();
+          break;
+      }
+      if(['tool_end','token','done'].includes(ev.type) &&
+         (ev.name === 'write_version' || ev.name === 'save_material' ||
+          ev.name === 'add_words')){
+        wrote = true;
+      }
+    };
+
+    while(true){
+      const {done, value} = await reader.read();
+      if(done) break;
+      buf += dec.decode(value, {stream:true});
+      const parts = buf.split('\n\n');
+      buf = parts.pop();
+      for(const part of parts){
+        const line = part.trim();
+        if(!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if(data === '[DONE]') continue;
+        try{ apply(JSON.parse(data)); }catch(e){}
       }
     }
   }catch(e){
-    const last = AI.msgs[AI.msgs.length-1];
-    last.pending = false;
-    last.content = '出错了：' + e.message;
+    bot.pending = false;
+    bot.content = (bot.content ? bot.content + '\n\n' : '') + '出错了：' + e.message;
   }finally{
+    bot.pending = false;
     AI.busy = false;
     $('aiSend').disabled = false;
     renderAi();
+    if(wrote){
+      loadMeta();
+      if(typeof loadSnippets === 'function') loadSnippets();
+    }
   }
 }
 
 /* ═════════ 设置 ═════════ */
-let SET = {tab:'basic', data:null};
+let SET = {data:null};
 
 async function loadSettings(){
   const j = await api('/api/settings');
@@ -3487,38 +3704,40 @@ async function loadSettings(){
   renderSettings();
 }
 
-function setTab(t){
-  SET.tab = t;
-  document.querySelectorAll('.set-tab').forEach(b=>
-    b.classList.toggle('on', b.dataset.tab === t));
-  renderSettings();
-}
+function setTab(){ /* 已合并为单页，保留空函数兼容旧调用 */ }
 
 function renderSettings(){
   const D = SET.data; if(!D) return;
-  const box = $('setBody');
+  const b = D.basic || {};
+  const a = D.ai || {};
+  const ab = D.about || {};
 
-  if(SET.tab === 'basic'){
-    const b = D.basic || {};
-    box.innerHTML = `
+  const models = (a.models||[]).map(m=>
+    `<option value="${m.id}" ${a.model===m.id?'selected':''}>${esc(m.name)}　${esc(m.hint||'')}</option>`).join('');
+  const thinks = (a.thinking_options||[]).map(t=>
+    `<option value="${t.id}" ${a.thinking===t.id?'selected':''}>${esc(t.name)}　${esc(t.hint||'')}</option>`).join('');
+
+  $('setBody').innerHTML = `
+  <div class="set-grid">
+
+    <div class="set-col">
       <div class="set-card">
         <h4>基本信息</h4>
         <div class="set-row"><label>单位名称</label><div class="ctl">
           <input id="stOrg" value="${esc(b.org_name||'')}" placeholder="显示在左上角，留空则不显示">
           <div class="set-hint">只影响顶栏显示，不影响任何数据。</div></div></div>
-        <div class="set-row"><label>旧稿根目录</label><div class="ctl">
+        <div class="set-row"><label>旧稿目录</label><div class="ctl">
           <input id="stLegacy" value="${esc(b.legacy_root||'')}" placeholder="/path/to/旧稿文件夹">
           <div class="set-hint">建索引后可在「旧稿」页检索。留空则不用这个功能。</div></div></div>
-        <div class="set-row"><label>技法资料目录</label><div class="ctl">
-          <input id="stSkill" value="${esc(b.skill_dir||'')}" placeholder="可选，指向一组写作技法 Markdown">
-          <div class="set-hint">填了之后写稿时会按文种带出对应技法参考。</div></div></div>
+        <div class="set-row"><label>技法目录</label><div class="ctl">
+          <input id="stSkill" value="${esc(b.skill_dir||'')}" placeholder="可选，一组写作技法 Markdown">
+          <div class="set-hint">填了之后写稿时按文种带出对应技法参考。</div></div></div>
         <div class="set-row"><label>端口</label><div class="ctl">
           <input id="stPort" type="number" value="${b.port||7801}" min="1024" max="65535">
           <div class="set-hint">改了要重启服务才生效。</div></div></div>
-        <div class="set-actions">
-          <button class="btn pri" onclick="saveBasic()">保存</button>
-        </div>
+        <div class="set-actions"><button class="btn pri" onclick="saveBasic()">保存基本信息</button></div>
       </div>
+
       <div class="set-card">
         <h4>数据位置</h4>
         <div class="set-row"><label>数据目录</label><div class="ctl">
@@ -3527,95 +3746,81 @@ function renderSettings(){
         <div class="set-row"><label>程序目录</label><div class="ctl">
           <code style="font-size:12px;color:var(--ink-2);word-break:break-all">${esc(b.app_dir||'')}</code>
           <div class="set-hint">想换位置就设环境变量 <code>GONGWEN_DATA_DIR</code>。</div></div></div>
-      </div>`;
-    return;
-  }
+      </div>
 
-  if(SET.tab === 'ai'){
-    const a = D.ai || {};
-    const models = (a.models||[]).map(m=>
-      `<option value="${m.id}" ${a.model===m.id?'selected':''}>${esc(m.name)}　${esc(m.hint||'')}</option>`).join('');
-    const thinks = (a.thinking_options||[]).map(t=>
-      `<option value="${t.id}" ${a.thinking===t.id?'selected':''}>${esc(t.name)}　${esc(t.hint||'')}</option>`).join('');
-    box.innerHTML = `
       <div class="set-card">
-        <h4>提供商</h4>
-        <div class="set-row"><label>当前</label><div class="ctl">
+        <h4>关于</h4>
+        <div class="about-hero">
+          <img src="/logo-256.png" alt="文墨">
+          <div>
+            <h2>${esc(ab.name||'文墨')}</h2>
+            <div style="font-size:12.5px;color:var(--ink-3)">
+              ${esc(ab.sub||'公文写作台')}　·　v${esc(ab.version||'')}　·　${esc(ab.license||'MIT')} 许可
+            </div>
+          </div>
+        </div>
+        <div style="font-size:12.5px;line-height:1.9;color:var(--ink-2);margin-bottom:12px">
+          一台跑在自己机器上的公文写作台：Markdown 实时渲染、版本链与版本对比、
+          素材库与自动打标、旧稿检索、正负词审校，还能让 AI 助手代查代写。
+          数据全部留在本机，不联网也能写。
+        </div>
+        <div class="about-links">
+          <a href="${esc(ab.repo||'')}" target="_blank">GitHub 仓库</a>
+          <a href="${esc(ab.repo||'')}/issues" target="_blank">反馈问题</a>
+          <a href="${esc(ab.repo||'')}/blob/main/README.md" target="_blank">使用说明</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="set-col">
+      <div class="set-card">
+        <h4>AI 设置</h4>
+        <div class="set-row"><label>提供商</label><div class="ctl">
           <select id="stProvider"><option value="deepseek" selected>DeepSeek</option></select>
           <div class="set-hint">暂时内置 DeepSeek，接口走 OpenAI 兼容格式。</div></div></div>
         <div class="set-row"><label>API Key</label><div class="ctl">
-          <input id="stKey" type="password" placeholder="${a.configured ? '已配置 '+esc(a.key_tail||'')+'，要换就填新的' : 'sk-…'}" autocomplete="off">
+          <input id="stKey" type="password" autocomplete="off"
+            placeholder="${a.configured ? '已配置 '+esc(a.key_tail||'')+'，要换就填新的' : 'sk-…'}">
           <div class="set-hint">
             ${a.configured
               ? '<span class="set-badge ok">已配置 '+esc(a.key_tail||'')+'</span>'
               : '<span class="set-badge warn">未配置</span>'}
-            　保存在本机 config.json（权限 600），不会外传。</div></div></div>
+            　存在本机 config.json（权限 600），不外传。</div></div></div>
         <div class="set-row"><label>模型</label><div class="ctl">
           <select id="stModel">${models}</select></div></div>
         <div class="set-row"><label>思考模式</label><div class="ctl">
           <select id="stThink">${thinks}</select>
           <div class="set-hint">起草长篇、梳理结构时开，改词查数据时关更快。</div></div></div>
         <div class="set-row"><label>温度</label><div class="ctl">
-          <input id="stTemp" type="number" step="0.1" min="0" max="2" value="${a.temperature!=null?a.temperature:0.7}">
+          <input id="stTemp" type="number" step="0.1" min="0" max="2"
+            value="${a.temperature!=null?a.temperature:0.7}">
           <div class="set-hint">越低越稳，公文一般 0.3–0.8。</div></div></div>
+        <div class="set-row"><label>接口地址</label><div class="ctl">
+          <code style="font-size:11.5px;color:var(--ink-2);word-break:break-all">${esc(a.endpoint||'')}</code>
+          <div class="set-hint">要改用自建代理，在 config.json 的 ai.base_url 里填。</div></div></div>
         <div class="set-actions">
-          <button class="btn pri" onclick="saveAi()">保存</button>
+          <button class="btn pri" onclick="saveAi()">保存 AI 设置</button>
           <button class="btn" onclick="testAi()">测试连接</button>
           <span id="stAiMsg" style="font-size:12px;color:var(--ink-3)"></span>
         </div>
       </div>
-      <div class="set-card">
-        <h4>接口地址</h4>
-        <div class="set-row"><label>Endpoint</label><div class="ctl">
-          <code style="font-size:12px;color:var(--ink-2);word-break:break-all">${esc(a.endpoint||'')}</code>
-          <div class="set-hint">要改用自建代理，在 config.json 的 ai.base_url 里填。</div></div></div>
-      </div>`;
-    return;
-  }
 
-  const b = D.about || {};
-  box.innerHTML = `
-    <div class="set-card">
-      <div class="about-hero">
-        <img src="/logo-256.png" alt="文墨">
-        <div>
-          <h2>${esc(b.name||'文墨')}</h2>
-          <div style="font-size:12.5px;color:var(--ink-3)">
-            ${esc(b.sub||'公文写作台')}　·　v${esc(b.version||'')}　·　${esc(b.license||'MIT')} 许可
+      <div class="set-card">
+        <h4>请我喝杯咖啡</h4>
+        <div class="coffee">
+          <img src="/coffee.png" alt="赞赏码"
+            onerror="this.src='/coffee.example.png';this.style.opacity='.5'">
+          <div class="coffee-txt">
+            这个工具是免费的，也是自己工作里一点点磨出来的。<br>
+            如果它替你省了时间，扫个码请我喝杯咖啡就好。<br>
+            <span style="color:var(--ink-3);font-size:11.5px">
+              用自己的收款码替换 web/coffee.png 即可。</span>
           </div>
         </div>
       </div>
-      <div style="font-size:13px;line-height:1.95;color:var(--ink-2)">
-        一台跑在自己机器上的公文写作台：Markdown 实时渲染、版本链与版本对比、
-        素材库与自动打标、旧稿检索、正负词审校，还能让 AI 助手代查代写。<br>
-        数据全部留在本机，不联网也能写。
-      </div>
-      <div class="about-links">
-        <a href="${esc(b.repo||'')}" target="_blank">GitHub 仓库</a>
-        <a href="${esc(b.repo||'')}/issues" target="_blank">反馈问题</a>
-        <a href="${esc(b.repo||'')}/blob/main/README.md" target="_blank">使用说明</a>
-      </div>
     </div>
-    <div class="set-card">
-      <h4>请我喝杯咖啡</h4>
-      <div class="coffee">
-        <img src="/coffee.png" alt="赞赏码"
-          onerror="this.src='/coffee.example.png';this.style.opacity='.5'">
-        <div class="coffee-txt">
-          这个工具是免费的，也是自己工作里一点点磨出来的。<br>
-          如果它替你省了时间，扫个码请我喝杯咖啡就好。<br>
-          <span style="color:var(--ink-3);font-size:11.5px">
-            用自己的收款码替换 web/coffee.png 即可。</span>
-        </div>
-      </div>
-    </div>
-    <div class="set-card">
-      <h4>技术信息</h4>
-      <div style="font-size:12.5px;line-height:2;color:var(--ink-2)">
-        Flask + SQLite + 原生 JavaScript，单进程，无外部依赖。<br>
-        数据目录：<code>${esc((D.basic||{}).data_dir||'')}</code>
-      </div>
-    </div>`;
+
+  </div>`;
 }
 
 async function saveBasic(){
