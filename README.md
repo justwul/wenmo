@@ -42,8 +42,12 @@
 | macOS（Apple 芯片） | `wenmo-<版本>-macos-arm64.zip` | `启动文墨.command` |
 | Windows（64 位） | `wenmo-<版本>-windows-x64.zip` | `启动文墨.bat` |
 | Linux（x86_64） | `wenmo-<版本>-linux-x64.tar.gz` | `./启动文墨.sh` |
+| Linux（ARM64） | `wenmo-<版本>-linux-arm64.tar.gz` | `./启动文墨.sh` |
 
 **去 [Releases](https://github.com/justwul/wenmo/releases/latest) 下最新版**，文件名里的版本号以页面为准。
+
+> Linux ARM64 版适用于麒麟、统信 UOS、鲲鹏、飞腾等 **glibc** 发行版；
+> Alpine 这类 musl 发行版跑不起来，需要自己另打一份。
 
 数据存在解压目录的 `data/` 里，整个文件夹拷到 U 盘就能带走；删文件夹即卸载。
 
@@ -239,8 +243,8 @@ station.db 时**才沿用）→ `~/.gongwen-station`（全新安装的默认）�
 
 ## 跨平台
 
-Windows、macOS、Linux 都能跑。核心逻辑（Flask、SQLite、jieba、python-docx）没有平台依赖，
-几处系统能力做了分支：
+Windows、macOS、Linux 都能跑，Linux 分 x86_64 与 ARM64 两种包。
+核心逻辑（Flask、SQLite、jieba、python-docx）没有平台依赖，几处系统能力做了分支：
 
 | 能力 | macOS | Windows | Linux |
 |---|---|---|---|
@@ -260,6 +264,7 @@ Windows、macOS、Linux 都能跑。核心逻辑（Flask、SQLite、jieba、pyth
 python3 build_release.py              # 打当前平台的
 python3 build_release.py --all        # 三个平台都打
 python3 build_release.py --target windows-x64
+python3 build_release.py --target linux-arm64
 ```
 
 产物在 `dist/`。做法是给每个平台下一份预编译的便携 Python

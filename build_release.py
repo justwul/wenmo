@@ -35,11 +35,16 @@ PBS_TAG = "20261124"
 PY_VER = "3.12.16"
 
 # 目标 → (python-build-standalone 三元组, pip --platform, 产物类型)
+# 目标 → (python-build-standalone 三元组, pip --platform, 产物类型, 中文标签)
 TARGETS = {
-    "macos-arm64": ("aarch64-apple-darwin", None, "zip"),
-    "macos-x64": ("x86_64-apple-darwin", None, "zip"),
-    "windows-x64": ("x86_64-pc-windows-msvc", "win_amd64", "zip"),
-    "linux-x64": ("x86_64-unknown-linux-gnu", "manylinux2014_x86_64", "tar.gz"),
+    "macos-arm64": ("aarch64-apple-darwin", None, "zip", "macOS Apple 芯片"),
+    "macos-x64": ("x86_64-apple-darwin", None, "zip", "macOS Intel"),
+    "windows-x64": ("x86_64-pc-windows-msvc", "win_amd64", "zip", "Windows 64 位"),
+    "linux-x64": ("x86_64-unknown-linux-gnu", "manylinux2014_x86_64",
+                  "tar.gz", "Linux x86_64"),
+    # 麒麟 / 鲲鹏 / 飞腾等国产 ARM 机器，glibc 发行版（银河麒麟、统信 UOS）
+    "linux-arm64": ("aarch64-unknown-linux-gnu", "manylinux2014_aarch64",
+                    "tar.gz", "Linux ARM64（麒麟 / 鲲鹏）"),
 }
 
 # 打进包里的源码文件（不含数据、构建脚本、git）
@@ -199,7 +204,7 @@ def copy_app(dst):
 
 
 def build(target):
-    tri, _, kind = TARGETS[target]
+    tri, _, kind, _label = TARGETS[target]
     print(f"\n=== {target} ===")
     work = os.path.join(DIST, "work", f"wenmo-{VERSION}-{target}")
     if os.path.isdir(work):
@@ -245,7 +250,11 @@ def build(target):
         p = os.path.join(work, "启动文墨.sh")
         open(p, "w", encoding="utf-8").write(START_LINUX)
         os.chmod(p, 0o755)
-        note = ("运行 ./启动文墨.sh 开始（首次可能需要 chmod +x）。\n"
+        arm_note = ""
+        if target == "linux-arm64":
+            arm_note = ("适用于 ARM64 Linux（麒麟、统信 UOS、鲲鹏、飞腾等 glibc 发行版）。\n"
+                        "若在 musl 发行版（Alpine 等）上运行失败，需另打 musl 版。\n")
+        note = (arm_note + "运行 ./启动文墨.sh 开始（首次可能需要 chmod +x）。\n"
                 "数据存在本文件夹的 data/ 里，删掉这个文件夹就是卸载。\n")
     open(os.path.join(work, "使用说明.txt"), "w", encoding="utf-8").write(note)
 
@@ -293,7 +302,7 @@ def main():
         elif m == "Windows":
             targets = ["windows-x64"]
         else:
-            targets = ["linux-x64"]
+            targets = ["linux-arm64" if a in ("aarch64", "arm64") else "linux-x64"]
 
     print(f"打包文墨 v{VERSION}：{', '.join(targets)}")
     outs = [build(t) for t in targets]
