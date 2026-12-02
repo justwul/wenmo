@@ -47,8 +47,14 @@ APP_FILES = [
     "server.py", "db.py", "paths.py", "agent.py", "catman.py", "tagger.py",
     "wordcheck.py", "differ.py", "materials.py", "mdconv.py", "mdimport.py",
     "index_legacy.py", "webfetch.py", "extract.py", "ocr.py", "backup.py",
+    "fontscan.py",          # 读宿主机字体，设置页要用
     "run.py", "requirements.txt", "README.md", "LICENSE",
 ]
+
+# 自检：白名单里的文件必须都在，漏一个就是打出一个跑不起来的包
+_missing = [f for f in APP_FILES if not os.path.isfile(os.path.join(BASE, f))]
+if _missing:
+    raise SystemExit("打包清单里有文件不存在：" + "、".join(_missing))
 APP_DIRS = ["web", "scripts", "skills"]   # skills = 内置公文技法库
 
 START_MAC = """#!/bin/bash
