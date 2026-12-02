@@ -39,11 +39,12 @@
 
 | 系统 | 文件 | 双击 |
 |---|---|---|
-| macOS（Apple 芯片） | `wenmo-1.0.1-macos-arm64.zip` | `启动文墨.command` |
-| Windows（64 位） | `wenmo-1.0.1-windows-x64.zip` | `启动文墨.bat` |
-| Linux（x86_64） | `wenmo-1.0.1-linux-x64.tar.gz` | `./启动文墨.sh` |
+| macOS（Apple 芯片） | `wenmo-<版本>-macos-arm64.zip` | `启动文墨.command` |
+| Windows（64 位） | `wenmo-<版本>-windows-x64.zip` | `启动文墨.bat` |
+| Linux（x86_64） | `wenmo-<版本>-linux-x64.tar.gz` | `./启动文墨.sh` |
 
-下载页：[Releases](https://github.com/justwul/wenmo/releases/latest)。
+**去 [Releases](https://github.com/justwul/wenmo/releases/latest) 下最新版**，文件名里的版本号以页面为准。
+
 数据存在解压目录的 `data/` 里，整个文件夹拷到 U 盘就能带走；删文件夹即卸载。
 
 > macOS 首次打开若提示「无法验证开发者」，**右键 →「打开」**即可。

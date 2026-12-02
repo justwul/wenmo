@@ -30,7 +30,7 @@ import zipfile
 BASE = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(BASE, "dist")
 CACHE = os.path.join(BASE, ".build-cache")
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 PBS_TAG = "20261124"
 PY_VER = "3.12.16"
 

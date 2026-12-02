@@ -6,6 +6,11 @@
 3. 按空行分段（build_input.txt 这类）
 4. 单句兜底
 
+**编号小标题与其后正文合成一条**：公文里「一、强化资金政策保障」这种
+是给下面段落起的名，单拎出来只有十个字，当素材没有意义。
+所以编号行若本身很短（像标题），它开启一块，后续正文并进这一块，
+直到下一个编号出现。列表项（`- `）仍各自独立。
+
 口径冲突检测：
 - 抽取「数字+单位」实体，连同前后 6 字上下文构成指标签名
 - 同一签名出现不同数值 → 冲突
@@ -88,13 +93,17 @@ def split_materials(text, filename=""):
             flush()
             continue
 
-        # 编号段落 → 每条独立
-        if re.match(r"^(\d+[.、)]|[（(][一二三四五六七八九十]+[）)]|[一二三四五六七八九十]+、)", stripped):
+        # 编号段落
+        if re.match(r"^(\d+[.、)]|[（(][一二三四五六七八九十]+[）)]|[一二三四五六七八九十]+、)",
+                    stripped):
             flush()
             list_mode = True
             cur = [stripped]
             cur_line = i
-            flush()
+            # 短编号行是「小标题」，让后面的正文并进来，别切出一个十名单块。
+            # 长编号行（自带大段正文的「一是…二是…」）仍单独成条。
+            if not _is_heading_line(stripped):
+                flush()
             continue
 
         # 正文行：累积
@@ -124,6 +133,32 @@ def split_materials(text, filename=""):
                 if len(s) >= 8:
                     items.append(("", s, i))
     return items
+
+
+HEADING_MAX = 40      # 短于此且无句末标点的编号行，当小标题
+
+
+def _is_heading_line(line):
+    """编号行是不是「小标题」而不是「带正文的完整条目」。
+
+    「一、强化资金政策保障」            → 是（10 字，无句号）
+    「一是规范落实现行扶持资金拨付。严…」 → 不是（长且有句号）
+    """
+    t = line.strip()
+    # 去掉编号本身
+    core = re.sub(r"^(\d+[.、)]|[（(][一二三四五六七八九十\d]+[）)]|[一二三四五六七八九十]+、)\s*",
+                  "", t)
+    if not core:
+        return False
+    if len(core) > HEADING_MAX:
+        return False
+    # 出现句末标点说明后面已经带正文了
+    if re.search(r"[。；！？]", core):
+        return False
+    # 「一是…二是…」这种排比句不是标题
+    if re.match(r"^(是|要|应|需)", core):
+        return False
+    return True
 
 
 def _is_table_junk(section, body):

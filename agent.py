@@ -12,11 +12,13 @@
 """
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 
 import catman
 import db
+import index_legacy
 import paths
 import tagger
 import webfetch
@@ -363,7 +365,7 @@ def tool_write_version(doc_id, body, note=""):
             "doc_id": doc_id, "doc_title": doc["title"]}
 
 
-def tool_search_materials(query, limit=8):
+def tool_search_materials(query="", limit=8):
     conn = _conn()
     q = (query or "").strip()
     if q:
@@ -379,7 +381,51 @@ def tool_search_materials(query, limit=8):
     return [dict(r) for r in rows]
 
 
-def tool_read_material(mid, max_chars=8000):
+def tool_search_legacy(query, limit=10):
+    """全文检索旧稿索引（只读，不动原文件）。
+
+    这是「找以前写过什么」的唯一正确入口——素材库只存你手动收进来的片段，
+    旧稿索引才是那上千篇历史文件。
+    """
+    q = (query or "").strip()
+    if not q:
+        return {"error": "要给个关键词，比如「马拉松」「安全生产」"}
+    try:
+        rows = index_legacy.search(q, min(int(limit or 10), 40))
+    except Exception as e:                                 # noqa: BLE001
+        return {"error": f"检索出错：{e}"}
+    out = []
+    for r in rows:
+        out.append({
+            "file": r.get("filename"),
+            "project": r.get("project_dir"),
+            "date": r.get("file_time"),
+            "kind": r.get("kind"),
+            "path": r.get("abs_path"),
+            # 索引里存的是 jieba 预分词文本，摘要会有很多空格，
+            # 直接给模型看像乱码，压一压更易读
+            "excerpt": re.sub(r"\s{2,}", " ",
+                              (r.get("snip") or "")).strip()[:220],
+        })
+    return {"query": q, "total": len(out), "results": out}
+
+
+def tool_read_legacy(path, max_chars=12000):
+    """读一篇旧稿的正文（只读）。"""
+    import extract as _ex
+    if not path or not os.path.isfile(path):
+        return {"error": "文件不存在"}
+    try:
+        text, method = _ex.extract_text(path)
+    except Exception as e:                                 # noqa: BLE001
+        return {"error": f"抽取失败：{e}"}
+    return {"path": path, "chars": len(text or ""),
+            "method": method, "content": (text or "")[:max_chars]}
+
+
+def tool_read_material(id, max_chars=8000):
+    """读一条素材。参数名与 schema 一致用 id，别再叫 mid。"""
+    mid = id
     conn = _conn()
     row = conn.execute("SELECT * FROM snippet WHERE id=?", (mid,)).fetchone()
     if not row:
@@ -563,6 +609,25 @@ def tool_check_text(text):
                       "kind": h["kind"], "why": h["why"]} for h in hits[:40]]}
 
 
+def _check_tool_schemas():
+    """启动自检：函数签名与 schema 的必填项必须一致。
+
+    不一致的表现是模型传了参数却报 missing argument，或反过来漏传时
+    直接崩——排查起来不像工具定义的问题，很难想到。
+    """
+    import inspect
+    problems = []
+    for name, fn in TOOL_IMPL.items():
+        fn_req = {p for p, v in inspect.signature(fn).parameters.items()
+                  if v.default is inspect.Parameter.empty}
+        sch = next((t["function"] for t in TOOLS
+                    if t["function"]["name"] == name), {})
+        sc_req = set(((sch.get("parameters") or {}).get("required")) or [])
+        if fn_req != sc_req:
+            problems.append(f"{name}: 函数要 {sorted(fn_req)} / schema 要 {sorted(sc_req)}")
+    return problems
+
+
 TOOL_IMPL = {
     "list_projects": tool_list_projects,
     "create_project": tool_create_project,
@@ -572,6 +637,8 @@ TOOL_IMPL = {
     "read_version": tool_read_version,
     "write_version": tool_write_version,
     "search_materials": tool_search_materials,
+    "search_legacy": tool_search_legacy,
+    "read_legacy": tool_read_legacy,
     "read_material": tool_read_material,
     "save_material": tool_save_material,
     "web_search": tool_web_search,
@@ -636,6 +703,20 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {
             "query": {"type": "string", "description": "关键词，空则返回最近的"},
             "limit": {"type": "integer", "description": "条数，默认 8"}}}}},
+    {"type": "function", "function": {
+        "name": "search_legacy",
+        "description": "全文检索旧稿索引（上千篇历史稿件，只读）。问「以前写过什么」「旧稿里有没有提到X」时必须用这个，不要用 search_materials——那个只搜素材库。",
+        "parameters": {"type": "object", "properties": {
+            "query": {"type": "string", "description": "关键词，如「马拉松」「安全生产」"},
+            "limit": {"type": "integer", "description": "条数，默认 10，最多 40"}},
+            "required": ["query"]}}},
+    {"type": "function", "function": {
+        "name": "read_legacy",
+        "description": "读一篇旧稿的完整正文（只读）。path 用 search_legacy 返回的 path。",
+        "parameters": {"type": "object", "properties": {
+            "path": {"type": "string", "description": "旧稿文件绝对路径"},
+            "max_chars": {"type": "integer", "description": "最多返回多少字，默认 12000"}},
+            "required": ["path"]}}},
     {"type": "function", "function": {
         "name": "read_material",
         "description": "读一条素材的完整正文与标签。",
@@ -730,7 +811,10 @@ def system_prompt():
 
 **怎么干活**
 - 用户问「有哪些项目/稿件」这类，先调 list_projects 再往下查，不要凭空猜 id。
-- 要找素材、找旧稿原话，用 search_materials；要看全文用 read_material。
+- 找**素材库**里的片段用 search_materials（要传 query），看全文用 read_material。
+- 找**旧稿**（上千篇历史稿件）里的内容用 search_legacy（要传 query），
+  看全文用 read_legacy。用户问「旧稿里有没有X」「以前写过什么」，一定用 search_legacy，
+  不要用 search_materials——那里面只有手动收进素材库的片段。
 - 需要最新政策、数据、新闻，用 web_search；已给链接用 fetch_url。
 - 用户让你**写稿或改稿**时：先读现状（list_versions + read_version）了解体例和口径，再动笔，最后用 write_version 存成新版本。不要没读就写。
 - 写完可以用 check_text 自查一遍错字和禁用表述，把结果告诉用户。
@@ -840,7 +924,23 @@ def chat(messages, max_rounds=None):
                 try:
                     result = fn_impl(**args)
                 except TypeError as e:
-                    result = {"error": f"参数不对：{e}"}
+                    # 少传必填参数（如 search_materials 没给 query）时，
+                    # 原始信息是 "missing 1 required positional argument: 'query'"，
+                    # 模型看不懂也不知道怎么补，这里翻成人话并给出正确用法。
+                    miss = re.search(
+                        r"missing \d+ required positional argument: '([\w]+)'",
+                        str(e))
+                    schema = next((t["function"] for t in TOOLS
+                                   if t["function"]["name"] == name), {})
+                    need = ((schema.get("parameters") or {}).get("required")) or []
+                    if miss:
+                        name_miss = miss.group(1)
+                        result = {"error": f"缺少必填参数 {name_miss}",
+                                  "need": need or [name_miss],
+                                  "usage": f"{name} 需要参数："
+                                           + "、".join(need or [name_miss])}
+                    else:
+                        result = {"error": f"参数不对：{e}", "need": need}
                 except Exception as e:
                     result = {"error": f"执行失败：{e}"}
             steps.append({"tool": name, "args": args,
@@ -1021,6 +1121,8 @@ TOOL_LABEL = {
     "read_version": "读取稿件",
     "write_version": "写入新版本",
     "search_materials": "搜索素材",
+    "search_legacy": "搜索旧稿",
+    "read_legacy": "读旧稿",
     "read_material": "读取素材",
     "save_material": "保存素材",
     "web_search": "联网搜索",
@@ -1031,6 +1133,9 @@ TOOL_LABEL = {
     "read_skill": "查技法",
     "set_ai": "切换模型",
 }
+
+_SCHEMA_PROBLEMS = []
+
 
 def _summarize(name, result):
     """给前端显示的一行工具结果摘要。"""
@@ -1050,6 +1155,14 @@ def _summarize(name, result):
         return f"《{result.get('title','')}》v{result.get('n','')}，{result.get('chars',0)} 字"
     if name == "write_version":
         return f"已存为 v{result.get('n')}，{result.get('chars')} 字"
+    if name == "search_legacy":
+        if result.get("error"):
+            return str(result["error"])[:50]
+        return f"{result.get('total',0)} 篇旧稿"
+    if name == "read_legacy":
+        if result.get("error"):
+            return str(result["error"])[:50]
+        return f"{result.get('chars',0)} 字"
     if name == "search_materials":
         return f"{len(result)} 条素材"
     if name == "read_material":
@@ -1076,3 +1189,7 @@ def _summarize(name, result):
             return f"{result['total']} 份技法"
         return f"读了《{result.get('name','')}》，{result.get('chars',0)} 字"
     return "完成"
+
+
+# 加载时跑一次，有问题只记录不阻断（工具照常可用）
+_SCHEMA_PROBLEMS = _check_tool_schemas()

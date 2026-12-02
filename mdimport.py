@@ -11,6 +11,9 @@
     列表  一是…二是… / - 开头     → 保持原样（公文里「一是」是行文习惯，不是列表）
     首行  短、无标点、且后续有正文 → # （当作文档标题）
 
+标记只负责层级，**序号原样留在标题文字里**：`## 一、提高思想认识`，
+而不是 `## 提高思想认识`。公文序号本身是内容，剥掉会让人数不出第几点。
+
 安全底线：**只在能明确识别时才加标记**。拿不准就保持原文——
 误加 `##` 会把正文变成标题，比不转更糟。
 """
@@ -79,6 +82,8 @@ def to_markdown(text):
                 #  · 不是「职务 + 姓名」行（那类含空格或「局长」「书记」等词）
                 #  · 不含数字开头的日期行
                 if (len(nx) <= 30 and _looks_like_title(nx)
+                        # 折行标题不该把「一、」这类板块序号吞进来
+                        and not H1.match(nx) and not H2.match(nx)
                         and not nx.endswith(("：", ":", "，", "。"))
                         and not re.search(r"(局长|书记|主任|同志|纪委)", nx)
                         and not re.match(r"^\d{4}\s*年", nx)
@@ -113,15 +118,27 @@ def to_markdown(text):
             rest_txt = m.group(2)
             # 「一、」后面若没内容，或内容很长且是段落，仍按标题处理——
             # 公文里「一、」几乎必然是板块标题
-            out.append("## " + rest_txt if rest_txt else "## " + body)
+            # 序号保留：「一、」是公文层级的一部分，丢了读者对不上文件
+            out.append("## " + body)
             stat["h1"] += 1
             continue
 
         # 二级：（一）（二）
+        # 紧跟正文的长段落不是小标题——「（一）监测服务覆盖更广。充分…」
+        # 这种是「小标题 + 正文」写在同一行，整行升成 ### 会把正文变标题。
+        # 判据：序号后第一个句号之前的部分若超过 24 字，就只当正文。
         m = H2.match(body)
         if m:
-            out.append("### " + (m.group(2) or body))
-            stat["h2"] += 1
+            # 判据：序号后到第一个句号为止是小标题本身，不能超过 16 字；
+            # 整行若远超标题长度（>40 字）说明后面挂了正文，同样不升标题
+            lead = re.split(r"[。；]", m.group(2), maxsplit=1)[0]
+            if (len(lead) <= 16 and len(body) <= 40
+                    and not re.search(r"\s{2,}", m.group(2))):
+                out.append("### " + body)
+                stat["h2"] += 1
+            else:
+                out.append(s)
+                stat["kept"] += 1
             continue
 
         # 三级：（1） 或 1.
@@ -133,7 +150,7 @@ def to_markdown(text):
             multi = len(re.findall(r"(?:^|\s)\d{1,2}[.、]\s", body)) > 1
             has_gap = bool(re.search(r"\s{2,}", rest_txt))
             if _looks_like_title(rest_txt) and not multi and not has_gap:
-                out.append("#### " + rest_txt)
+                out.append("#### " + body)
                 stat["h4"] += 1
             else:
                 out.append(s)

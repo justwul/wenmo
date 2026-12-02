@@ -23,7 +23,7 @@
 import json
 import os
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 APP_NAME = "文墨"
 APP_SUB = "公文写作台"
 REPO_URL = "https://github.com/justwul/wenmo"

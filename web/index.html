@@ -621,6 +621,86 @@ button{cursor:pointer;border:none;background:none}
   line-height:1.9;
 }
 
+/* 拖拽提示 */
+#rail{position:relative}
+#rail.dragging{outline:2px dashed var(--accent);outline-offset:-6px}
+.drop-hint{
+  position:absolute;inset:0;z-index:20;display:none;
+  align-items:center;justify-content:center;
+  background:rgba(180,83,58,.06);pointer-events:none;
+}
+#rail.dragging .drop-hint{display:flex}
+.drop-hint > div{
+  background:var(--accent);color:#fff;font-size:12.5px;font-weight:600;
+  padding:8px 16px;border-radius:18px;box-shadow:0 6px 20px rgba(180,83,58,.3);
+}
+
+/* Word 导出格式 */
+.dx-sec-h{
+  font-size:11.5px;font-weight:600;color:var(--ink-2);
+  margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--line-2);
+}
+
+/* 切块预览 */
+.imp-item{
+  border:1px solid var(--line-2);border-radius:8px;
+  padding:8px 9px;margin-bottom:8px;background:var(--surface-2);
+}
+.imp-head{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.imp-no{
+  width:18px;height:18px;border-radius:50%;background:var(--accent-soft);
+  color:var(--accent);font-size:10.5px;font-weight:650;
+  display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.imp-sec{
+  flex:1;min-width:0;font-size:11.5px;padding:3px 7px;border-radius:5px;
+  border:1px solid var(--line-2);background:var(--surface);
+  font-family:inherit;outline:none;
+}
+.imp-len{font-size:10.5px;color:var(--ink-3);flex-shrink:0;white-space:nowrap}
+.imp-body{
+  width:100%;box-sizing:border-box;font-size:12.5px;line-height:1.75;
+  padding:6px 8px;border-radius:6px;border:1px solid var(--line-2);
+  background:var(--surface);font-family:inherit;outline:none;resize:vertical;
+}
+
+/* 旧稿导入指引 */
+.lg-guide{
+  border:1px solid var(--line-2);border-radius:11px;padding:20px 22px;
+  background:var(--surface);max-width:720px;margin:8px auto 0;
+}
+.lg-guide-h{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.lg-guide-h b{font-size:14px;font-weight:650}
+.lg-guide-icon{
+  width:26px;height:26px;border-radius:8px;background:var(--accent-soft);
+  color:var(--accent);display:inline-flex;align-items:center;
+  justify-content:center;font-size:13px;
+}
+.lg-guide-core{
+  font-size:12.5px;line-height:1.9;color:var(--ink-2);margin-bottom:12px;
+}
+.lg-guide-act{display:flex;gap:8px;margin:14px 0 10px}
+.lg-guide-tip{font-size:11.5px;color:var(--ink-3);line-height:1.7}
+.lg-tree{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:11.5px;line-height:1.75;color:var(--ink-2);
+  background:var(--surface-2);border:1px solid var(--line-2);
+  border-radius:8px;padding:12px 14px;overflow-x:auto;margin:0;white-space:pre;
+}
+.lg-guide .lg-tree{margin:0}
+.lg-h{
+  font-size:12.5px;font-weight:650;color:var(--ink);
+  margin:16px 0 7px;padding-bottom:5px;border-bottom:1px solid var(--line-2);
+}
+.lg-tb{width:100%;border-collapse:collapse;font-size:11.5px;margin:8px 0}
+.lg-tb th{
+  text-align:left;font-weight:600;color:var(--ink-3);font-size:11px;
+  padding:5px 8px 5px 0;border-bottom:1px solid var(--line-2);
+}
+.lg-tb td{padding:5px 8px 5px 0;border-bottom:1px solid var(--line-2);
+  color:var(--ink-2);vertical-align:top}
+.lg-tb tr:last-child td{border-bottom:none}
+
 /* 技法自定义 */
 .sk-sec{margin-bottom:11px}
 .sk-sec-h{
@@ -1467,22 +1547,119 @@ $('themeBtn').onclick = ()=>{
   applyTheme(saved || (sys?'dark':'light'));
 })();
 
+/* ═════════ 页面状态记忆 ═════════ */
+/* 刷新要回到原处：记视图、项目、稿件、版本、右栏标签、详情展开状态 */
+const UI_KEY = 'wenmo-ui-state';
+
+function saveUiState(patch){
+  try{
+    const cur = JSON.parse(localStorage.getItem(UI_KEY) || '{}');
+    const next = Object.assign(cur, patch || {});
+    // 只留必要字段，别把整个 S 塞进去
+    localStorage.setItem(UI_KEY, JSON.stringify({
+      view: next.view || 'writer',
+      projectId: next.projectId || null,
+      docId: next.docId || null,
+      versionId: next.versionId || null,
+      railTab: next.railTab || 'ver',
+      detail: next.detail || null,
+      projFilter: next.projFilter || '',
+    }));
+  }catch(e){ /* 隐私模式下写不了，忽略 */ }
+}
+
+function loadUiState(){
+  try{ return JSON.parse(localStorage.getItem(UI_KEY) || '{}'); }
+  catch(e){ return {}; }
+}
+
+async function restoreUiState(){
+  const st = loadUiState();
+  if(!st || !st.view) return;
+
+  // 1) 切到上次的视图
+  showView(st.view, true);
+
+  // 2) 拟写页：恢复项目 → 稿件 → 版本
+  if(st.view === 'writer' && st.projectId){
+    try{
+      const pj = await api('/api/projects/' + st.projectId);
+      if(pj.ok){
+        S.cur = st.projectId;
+        S.proj = pj.project;
+        S.docs = pj.docs || [];
+        renderProjects();
+        if(st.docId && (S.docs.some(d=>d.id===st.docId) || true)){
+          const dj = await api('/api/docs/' + st.docId);
+          if(dj.ok && dj.doc.project_id === st.projectId){
+            S.doc = dj.doc;
+            S.versions = dj.versions || [];
+            S.ver = st.versionId
+              ? (S.versions.find(v=>v.id===st.versionId)
+                 || S.versions[S.versions.length-1])
+              : S.versions[S.versions.length-1];
+            $('docTitle').textContent = dj.doc.title;
+            renderDocSwitch();
+            await loadVersionBody();
+            renderVersions();
+            loadMaterials();
+            loadTechnique(dj.doc.doc_type);
+            // 详情面板也恢复
+            if(st.detail && st.detail.kind === 'ver' && st.detail.id){
+              if(S.versions.some(v=>v.id===st.detail.id)) await pickVersion(st.detail.id);
+            } else if(st.detail && st.detail.kind === 'mat' && st.detail.id){
+              openMaterial(st.detail.id);
+            }
+          }
+        }
+      }
+    }catch(e){ console.warn('restore writer', e); }
+  }
+
+  // 3) 右栏标签
+  if(st.railTab && st.railTab !== 'ver'){
+    const tab = document.querySelector(`.rail-tab[data-rail="${st.railTab}"]`);
+    if(tab) tab.click();
+  }
+
+  // 4) 项目筛选框
+  if(st.projFilter){
+    const el = $('projFilter');
+    if(el){ el.value = st.projFilter; renderProjects(); }
+  }
+}
+
 /* ═════════ 视图切换 ═════════ */
+function showView(name, silent){
+  const btn = document.querySelector(`.nav-btn[data-view="${name}"]`);
+  const view = $('view-'+name);
+  if(!btn || !view) return false;
+  document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
+  btn.classList.add('on');
+  view.classList.add('on');
+  if(name==='library') loadSnippets();
+  if(name==='legacy') loadLegacyProjects();
+  if(name==='lexicon') loadLexicon();
+  if(name==='wordlib') loadWordlib();
+  if(name==='settings') loadSettings();
+  if(!silent) saveUiState({ view: name });
+  return true;
+}
+
 document.querySelectorAll('.nav-btn').forEach(b=>{
   b.onclick = ()=>{
-    document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('on'));
-    document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
-    b.classList.add('on');
-    $('view-'+b.dataset.view).classList.add('on');
-    if(b.dataset.view==='library') loadSnippets();
-    if(b.dataset.view==='legacy') loadLegacyProjects();
-    if(b.dataset.view==='lexicon') loadLexicon();
-    if(b.dataset.view==='wordlib') loadWordlib();
-    if(b.dataset.view==='settings') loadSettings();
+    showView(b.dataset.view);
+    // 从别的页面切回拟写时，如果当前还没打开稿，按记忆补上
+    if(b.dataset.view === 'writer' && !S.doc){
+      restoreUiState();
+    }
   };
 });
 
 /* ═════════ 右栏标签 ═════════ */
+bindRailDrop();
+
 document.querySelectorAll('.rail-tab').forEach(b=>{
   b.onclick = ()=>{
     document.querySelectorAll('.rail-tab').forEach(x=>x.classList.remove('on'));
@@ -1490,6 +1667,7 @@ document.querySelectorAll('.rail-tab').forEach(b=>{
     b.classList.add('on');
     S.railTab = b.dataset.rail;
     $('rail-'+b.dataset.rail).classList.add('on');
+    saveUiState({ railTab: b.dataset.rail });
     closeDetail();          // 换标签时把详情收起来，免得上一个的还挂在右边
   };
 });
@@ -2223,6 +2401,7 @@ function renderProjects(){
 
 async function openProject(pid){
   S.cur=pid; renderProjects();
+  saveUiState({ view: 'writer', projectId: pid });
   const j = await api('/api/projects/'+pid);
   if(!j.ok) return;
   S.proj=j.project; S.docs = j.docs || [];
@@ -2264,6 +2443,7 @@ async function openDoc(did){
   const j = await api('/api/docs/'+did);
   if(!j.ok) return;
   if(typeof closeDetail === 'function') closeDetail();
+  saveUiState({ view: 'writer', projectId: j.doc.project_id, docId: did });
   S.doc=j.doc; S.versions = j.versions || [];
   S.ver = j.versions.length? j.versions[j.versions.length-1] : null;
   $('docTitle').textContent = j.doc.title;
@@ -2396,11 +2576,18 @@ function renderVersions(){
   $('verCnt').textContent = S.versions.length;
   const box=$('rail-ver');
   if(!S.versions.length){
-    box.innerHTML=`<div class="empty"><div class="empty-icon">◷</div>
-      <b>还没有版本</b><span>保存一次即生成 v1</span></div>`;
+    box.innerHTML = `<div class="rail-toolbar" style="position:static;border-bottom:none">
+        <button class="btn sm" onclick="importVersion()">导入文件</button>
+      </div>
+      <div class="empty"><div class="empty-icon">◷</div>
+      <b>还没有版本</b><span>保存一次即生成 v1，或直接拖文件进来</span></div>`;
     return;
   }
-  box.innerHTML = `<div style="padding:10px 8px 4px">
+  const toolbar = `<div class="rail-toolbar" style="position:static;border-bottom:none;padding:8px 10px 4px">
+    <button class="btn sm" onclick="importVersion()">导入文件</button>
+    <span style="font-size:10.5px;color:var(--ink-3);margin-left:auto">拖文件到这里也行</span>
+  </div>`;
+  box.innerHTML = toolbar + `<div style="padding:4px 8px 4px">
     <span style="font-size:11px;color:var(--ink-3)">点任意版看与上一版的差异</span>
   </div>` + (S.versions||[]).slice().reverse().map(v=>`
     <div class="v-item ${S.ver&&S.ver.id===v.id?'on':''}" onclick="pickVersion(${v.id})">
@@ -2441,6 +2628,7 @@ async function pickVersion(vid){
   S.ver = S.versions.find(v=>v.id===vid)||S.ver;
   renderVersions(); await loadVersionBody();
   S.detail = {kind:'ver', id:vid};
+  saveUiState({ versionId: vid, detail: {kind:'ver', id:vid} });
   $('rail').classList.add('wide');
   renderVersions();          // 重画一次，让选中态生效
   await showDiff(vid);
@@ -2449,6 +2637,7 @@ async function pickVersion(vid){
 /* 收起详情，回到单栏 */
 function closeDetail(){
   S.detail = null;
+  saveUiState({ detail: null });
   $('rail').classList.remove('wide');
   const box = $('railDetail');
   if(box) box.innerHTML = '';
@@ -2464,6 +2653,7 @@ function openMaterial(mid){
   const m = (S.materials||[]).find(x=>x.id===mid);
   if(!m){ return; }
   S.detail = {kind:'mat', id:mid};
+  saveUiState({ detail: {kind:'mat', id:mid} });
   $('rail').classList.add('wide');
   let tags = [];
   try{ tags = JSON.parse(m.tags_json||'[]'); }catch(e){}
@@ -2536,6 +2726,165 @@ async function showDiff(vid){
   }).join('') + '</div>';
 }
 
+/* ═════════ 拖拽上传 ═════════ */
+/* 拖到右侧栏就导入：版本标签页进版本，素材标签页进素材 */
+function bindRailDrop(){
+  const rail = $('rail');
+  if(!rail) return;
+  let depth = 0;
+  const hint = document.createElement('div');
+  hint.className = 'drop-hint';
+  hint.innerHTML = '<div>松手导入</div>';
+  rail.appendChild(hint);
+
+  const isFile = e => e.dataTransfer &&
+    Array.from(e.dataTransfer.types || []).includes('Files');
+
+  rail.addEventListener('dragenter', e=>{
+    if(!isFile(e)) return;
+    depth++; e.preventDefault();
+    rail.classList.add('dragging');
+    const tab = S.railTab || 'ver';
+    hint.firstChild.textContent = tab === 'ver'
+      ? (S.doc ? `松手导入到《${S.doc.title}》的版本链` : '先选一篇稿')
+      : (S.cur ? '松手导入成项目素材' : '先选一个项目');
+  });
+  rail.addEventListener('dragover', e=>{
+    if(!isFile(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  });
+  rail.addEventListener('dragleave', e=>{
+    if(!isFile(e)) return;
+    depth = Math.max(0, depth - 1);
+    if(!depth) rail.classList.remove('dragging');
+  });
+  rail.addEventListener('drop', async e=>{
+    if(!isFile(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    depth = 0; rail.classList.remove('dragging');
+    const files = Array.from(e.dataTransfer.files || []);
+    if(!files.length) return;
+    const tab = S.railTab || 'ver';
+    if(tab === 'ver') await dropToVersions(files);
+    else await dropToMaterials(files);
+  });
+}
+
+async function dropToVersions(files){
+  if(!S.doc){ toast('先在左边选一篇稿，再拖文件进来', true); return; }
+  if(!S.versions.length){
+    // 空稿直接追加
+    await sendVersionImport(files, '', files.length > 1);
+    return;
+  }
+  // 有版本了：让用户挑插到哪儿
+  IMP = { files: [], at: '' };
+  const opts = [['','追加到末尾（成为最新版）']]
+    .concat(S.versions.map(v=>[String(v.n), `插到 v${v.n} 之后（之后的依次后移）`]));
+  openModal(`<h3>导入 ${files.length} 个文件</h3>
+    <div class="field"><label>插入位置</label>
+      <select id="impAt">${opts.map(([v,t])=>
+        `<option value="${v}">${esc(t)}</option>`).join('')}</select></div>
+    <div class="field"><label>合并方式</label>
+      <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">
+        <input type="radio" name="impEach" value="0" checked> 合成一版</label>
+      <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:6px">
+        <input type="radio" name="impEach" value="1"> 每个文件各成一版</label></div>
+    <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">
+      ${files.map(f=>esc(f.name)).join('、')}</div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doDropImport()">导入</button>
+    </div>`);
+  window.__dropFiles = files;
+}
+
+async function doDropImport(){
+  const files = window.__dropFiles || [];
+  if(!files.length){ closeModal(); return; }
+  await sendVersionImport(files, $('impAt').value,
+    (document.querySelector('input[name=impEach]:checked')||{}).value === '1');
+  window.__dropFiles = null;
+}
+
+async function dropToMaterials(files){
+  if(!S.cur){ toast('先在左边选一个项目', true); return; }
+  const fd = new FormData();
+  files.forEach(f=>fd.append('files', f, f.name));
+  const r = await fetch('/api/upload', {method:'POST', body: fd});
+  const j = await r.json();
+  if(!j.ok){ toast(j.error || '上传失败', true); return; }
+  // 拖进来的也先给预览，让用户确认切块再入库
+  await previewMaterials({path: j.files[0].path});
+}
+
+/* ═════════ 版本导入 ═════════ */
+let IMP = { files: [], at: '' };
+
+function importVersion(){
+  if(!S.doc){ toast('先选一篇稿', true); return; }
+  IMP = { files: [], at: '' };
+  const opts = [['','追加到末尾（成为最新版）']]
+    .concat(S.versions.map(v=>[String(v.n), `插到 v${v.n} 之后（之后的版本依次后移）`]));
+  openModal(`<h3>导入文件成版本</h3>
+    <div class="field"><label>选文件</label>
+      <input type="file" id="impFiles" multiple accept=".md,.txt,.docx,.doc,.wps,.rtf"
+        onchange="impPick(this.files)">
+      <div class="set-hint">支持 ${esc('.md / .txt / .docx / .doc / .wps / .rtf')}，
+        也可以直接把文件拖到右侧栏。</div></div>
+    <div class="field"><label>插入位置</label>
+      <select id="impAt">${opts.map(([v,t])=>
+        `<option value="${v}">${esc(t)}</option>`).join('')}</select>
+      <div class="set-hint">选「插到 vN 之后」时，原来的 vN+1 及以后依次延后，
+        版本链的对比关系会按新顺序重算。</div></div>
+    <div class="field"><label>合并方式</label>
+      <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">
+        <input type="radio" name="impEach" value="0" checked> 多个文件合成一版
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:6px">
+        <input type="radio" name="impEach" value="1"> 每个文件各成一版
+      </label></div>
+    <div id="impList" style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doImportVersion()">导入</button>
+    </div>`);
+}
+
+function impPick(files){
+  IMP.files = Array.from(files || []);
+  const el = $('impList');
+  if(el) el.textContent = IMP.files.length
+    ? `已选 ${IMP.files.length} 个：` + IMP.files.map(f=>f.name).join('、')
+    : '';
+}
+
+async function doImportVersion(){
+  if(!IMP.files.length){ toast('先选文件，或直接把文件拖到右侧栏', true); return; }
+  await sendVersionImport(IMP.files, $('impAt').value,
+    (document.querySelector('input[name=impEach]:checked')||{}).value === '1');
+}
+
+async function sendVersionImport(files, at, each){
+  if(!S.doc){ toast('先选一篇稿', true); return; }
+  const fd = new FormData();
+  files.forEach(f=>fd.append('files', f, f.name));
+  fd.append('at', at || '');
+  fd.append('each', each ? '1' : '0');
+  toast(`导入 ${files.length} 个文件…`);
+  const r = await fetch(`/api/docs/${S.doc.id}/versions/import/upload`,
+                        {method:'POST', body: fd});
+  const j = await r.json();
+  if(!j.ok){ toast(j.error || '导入失败', true); return; }
+  closeModal();
+  const skipped = (j.skipped||[]).length;
+  toast(`导入 ${j.imported} 版` + (skipped ? `，${skipped} 个跳过` : ''));
+  // 刷新稿件：版本链重排过了，重新拉一遍
+  await openDoc(S.doc.id);
+  loadProjects(); loadMeta();
+}
+
 async function markNote(vid){
   const v=S.versions.find(x=>x.id===vid);
   openModal(`<h3>标注 v${v.n}</h3>
@@ -2602,7 +2951,9 @@ function renderMaterials(){
     <button class="btn sm" onclick="importMaterial()">导入文件</button>
     <button class="btn sm" onclick="addMaterial()">+ 补充</button>
     <button class="btn sm ghost" style="margin-left:auto" onclick="pickFromLibrary()">从素材库取</button>
-  </div>`;
+  </div>
+  <div style="padding:0 12px 6px;font-size:10.5px;color:var(--ink-3)">
+    也可以把文件拖到这一栏，按标题/编号自动切条</div>`;
 
   if(openC.length){
     h += `<div class="sec-label" style="color:var(--red)">● 口径待定 ${openC.length}</div>`;
@@ -2653,6 +3004,131 @@ function renderMaterials(){
     </div>`;
   }
   box.innerHTML=h;
+}
+
+async function settleConflict(cid,value){
+  const j = await jput(`/api/conflicts/${cid}`,{status:'settled',chosen:value});
+  if(j.ok){ toast('口径已定：'+value); loadMaterials(); loadMeta(); loadProjects(); }
+}
+
+function importMaterial(){
+  if(!S.cur){ toast('先选项目',true); return; }
+  openModal(`<h3>导入素材</h3>
+    <div class="field"><label>选文件</label>
+      <input type="file" id="imFile" accept=".md,.txt,.docx,.doc,.wps,.rtf"
+        onchange="doPreviewFile(this.files[0])">
+      <div class="set-hint">也可以直接把文件拖到右侧素材栏。</div></div>
+    <div class="field"><label>来源标注</label>
+      <input id="imSource" placeholder="如：市政府扶持奖励方案（不填就用文件名）"></div>
+    <div class="field"><label>或直接粘贴</label>
+      <textarea id="imText" rows="5" placeholder="按标题/编号自动切块"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="doPreviewText()">切块预览</button>
+    </div>`);
+}
+
+async function doPreviewFile(file){
+  if(!file){ return; }
+  const fd = new FormData();
+  fd.append('files', file, file.name);
+  const r = await fetch('/api/upload', {method:'POST', body: fd});
+  const j = await r.json();
+  if(!j.ok || !j.files.length){ toast('上传失败', true); return; }
+  const lblEl = $('imSource');
+  await previewMaterials({path: j.files[0].path,
+    source_label: lblEl ? lblEl.value : ''});
+}
+
+async function doPreviewText(){
+  const tEl = $('imText');
+  const text = tEl ? tEl.value.trim() : '';
+  if(!text){ toast('先贴点内容，或选文件', true); return; }
+  const lblEl = $('imSource');
+  await previewMaterials({text,
+    source_label: lblEl ? lblEl.value : ''});
+}
+
+/* 切块预览：先看再入库，可改可删可合 */
+let IMP_MAT = { items: [], src: '', source_file: '', label: '' };
+
+async function previewMaterials(payload){
+  const j = await jpost(`/api/projects/${S.cur}/materials/preview`, payload);
+  if(!j.ok){ toast(j.error || '切分失败', true); return; }
+  IMP_MAT.items = (j.items || []).map(it=>({
+    section: it.section || '', content: it.content || '', line: it.line || 0,
+    source: payload.source_label || '',
+  }));
+  IMP_MAT.src = j.src || '粘贴内容';
+  IMP_MAT.source_file = j.source_file || '';
+  IMP_MAT.label = payload.source_label || '';
+  renderPreview();
+}
+
+function renderPreview(){
+  const n = IMP_MAT.items.length;
+  const totalChars = IMP_MAT.items.reduce((a,b)=>a + b.content.length, 0);
+  const rows = IMP_MAT.items.map((it, i)=>`
+        <div class="imp-item">
+          <div class="imp-head">
+            <span class="imp-no">${i+1}</span>
+            <input class="imp-sec" value="${esc(it.section)}"
+              placeholder="章节（可空）" oninput="IMP_MAT.items[${i}].section=this.value">
+            <span class="imp-len">${it.content.length} 字</span>
+            <button class="btn sm ghost" onclick="impMerge(${i})"
+              title="与下一块合并" ${i===n-1?'disabled':''}>合</button>
+            <button class="btn sm ghost" style="color:var(--red)"
+              onclick="impDrop(${i})" title="删掉这块">×</button>
+          </div>
+          <textarea class="imp-body" rows="3"
+            oninput="IMP_MAT.items[${i}].content=this.value;this.closest('.imp-item').querySelector('.imp-len').textContent=this.value.length+' 字'"
+            >${esc(it.content)}</textarea>
+        </div>`).join('');
+
+  openModal(`<h3>切块预览 · ${n} 块</h3>
+    <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:10px">
+      来源：${esc(IMP_MAT.src)}　共 ${totalChars} 字。
+      可以直接改文字、改章节、删掉不要的块，或把小块合起来。
+    </div>
+    <div class="field"><label>统一来源标注</label>
+      <input id="impLabel" value="${esc(IMP_MAT.label)}"
+        placeholder="如：市政府扶持奖励方案"
+        oninput="IMP_MAT.label=this.value">
+      <div class="set-hint">填了会给所有块打上来源，便于以后追溯出处。</div></div>
+    <div style="max-height:44vh;overflow-y:auto;padding-right:4px">
+      ${rows || '<div class="detail-empty">没切出内容</div>'}
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn pri" onclick="commitMaterials()">确认导入 ${n} 块</button>
+    </div>`);
+}
+
+function impMerge(i){
+  const a = IMP_MAT.items[i], b = IMP_MAT.items[i+1];
+  if(!a || !b) return;
+  a.content = (a.content + ' ' + b.content).trim();
+  if(!a.section) a.section = b.section;
+  IMP_MAT.items.splice(i+1, 1);
+  renderPreview();
+}
+
+function impDrop(i){
+  IMP_MAT.items.splice(i, 1);
+  renderPreview();
+}
+
+async function commitMaterials(){
+  const items = IMP_MAT.items.filter(it=>it.content.trim());
+  if(!items.length){ toast('没有内容可导入', true); return; }
+  const j = await jpost(`/api/projects/${S.cur}/materials/commit`, {
+    items, source_file: IMP_MAT.source_file,
+    source_label: IMP_MAT.label || '',
+  });
+  if(!j.ok){ toast(j.error || '导入失败', true); return; }
+  closeModal();
+  toast(`已导入 ${j.imported} 块` + (j.conflicts ? `，${j.conflicts} 处口径待定` : ''));
+  loadMaterials(); loadMeta(); loadProjects();
 }
 
 async function settleConflict(cid,value){
@@ -4104,6 +4580,27 @@ function renderSettings(){
           <code style="font-size:12px;color:var(--ink-2);word-break:break-all">${esc(b.app_dir||'')}</code>
           <div class="set-hint">想换位置就设环境变量 <code>GONGWEN_DATA_DIR</code>。</div></div></div>
       </div>
+<div class="set-card">
+        <h4>关于</h4>
+        <div class="about-hero">
+          <img src="/logo-256.png" alt="文墨">
+          <div>
+            <h2>${esc(ab.name||'文墨')}</h2>
+            <div style="font-size:12.5px;color:var(--ink-3)">
+              ${esc(ab.sub||'公文写作台')}　·　v${esc(ab.version||'')}　·　${esc(ab.license||'MIT')} 许可
+            </div>
+          </div>
+        </div>
+        <div style="font-size:12px;line-height:1.8;color:var(--ink-2);margin-bottom:10px">
+          本地公文写作台：实时渲染、版本链、素材库、旧稿检索、正负词审校，
+          还能让 AI 代查代写。数据全部留在本机，不联网也能写。
+        </div>
+        <div class="about-links">
+          <a href="${esc(ab.repo||'')}" target="_blank">GitHub 仓库</a>
+          <a href="${esc(ab.repo||'')}/issues" target="_blank">反馈问题</a>
+          <a href="${esc(ab.repo||'')}/blob/main/README.md" target="_blank">使用说明</a>
+        </div>
+      </div>
     </div>
 
     <div class="set-col">
@@ -4161,24 +4658,15 @@ function renderSettings(){
         </div>
       </div>
 <div class="set-card">
-        <h4>关于</h4>
-        <div class="about-hero">
-          <img src="/logo-256.png" alt="文墨">
-          <div>
-            <h2>${esc(ab.name||'文墨')}</h2>
-            <div style="font-size:12.5px;color:var(--ink-3)">
-              ${esc(ab.sub||'公文写作台')}　·　v${esc(ab.version||'')}　·　${esc(ab.license||'MIT')} 许可
-            </div>
-          </div>
+        <h4>Word 导出格式</h4>
+        <div style="font-size:11.5px;line-height:1.75;color:var(--ink-2);margin-bottom:10px">
+          标题、各级小标题、正文的字体字号、行距、页边距都能改。字体读本机已装的。
+          <span id="dxBrief" style="color:var(--ink-3)"></span>
         </div>
-        <div style="font-size:12px;line-height:1.8;color:var(--ink-2);margin-bottom:10px">
-          本地公文写作台：实时渲染、版本链、素材库、旧稿检索、正负词审校，
-          还能让 AI 代查代写。数据全部留在本机，不联网也能写。
-        </div>
-        <div class="about-links">
-          <a href="${esc(ab.repo||'')}" target="_blank">GitHub 仓库</a>
-          <a href="${esc(ab.repo||'')}/issues" target="_blank">反馈问题</a>
-          <a href="${esc(ab.repo||'')}/blob/main/README.md" target="_blank">使用说明</a>
+        <div class="set-actions">
+          <button class="btn sm pri" onclick="openDocxFormat()">格式设置</button>
+          <button class="btn sm" onclick="previewDocx()">下载预览</button>
+          <button class="btn sm ghost" onclick="resetDocxFormat()">恢复默认</button>
         </div>
       </div>
     </div>
@@ -4205,6 +4693,152 @@ function renderSettings(){
 
   </div>`;
   loadSkills();          // 技法清单是异步拉的，渲染完再填
+  loadDocxFormat();
+}
+
+/* ═════════ Word 导出格式 ═════════ */
+let DX = { fmt: null, defaults: null, fonts: [] };
+
+const DX_ROWS = [
+  { key: "title",  label: "大标题",  f: "font_title", s: "size_title", l: "line_title" },
+  { key: "h1",     label: "一级标题", f: "font_h1",   s: "size_h1",   l: "line_h1" },
+  { key: "h2",     label: "二级标题", f: "font_h2",   s: "size_h2",   l: "line_h2" },
+  { key: "h3",     label: "三级标题", f: "font_h3",   s: "size_h3",   l: "line_h3" },
+  { key: "body",   label: "正文",    f: "font_body", s: "size_body", l: "line_body" },
+];
+
+async function loadDocxFormat(){
+  const [a, b] = await Promise.all([api('/api/docx/format'), api('/api/fonts')]);
+  if(a.ok){ DX.fmt = a.format; DX.defaults = a.defaults; }
+  if(b.ok){ DX.fonts = b.fonts || []; }
+  paintDocxBrief();
+}
+
+function paintDocxBrief(){
+  const el = $('dxBrief');
+  if(!el || !DX.fmt) return;
+  const f = DX.fmt;
+  el.textContent = `（现在是 ${f.font_body} ${f.size_body}pt / 行距 ${f.line_body}pt）`;
+}
+
+function fontOptions(cur){
+  const list = DX.fonts.slice();
+  if(cur && !list.includes(cur)) list.unshift(cur);
+  return list.map(n=>`<option value="${esc(n)}" ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
+}
+
+function openDocxFormat(){
+  if(!DX.fmt) { loadDocxFormat().then(openDocxFormat); return; }
+  const f = DX.fmt;
+  const rows = DX_ROWS.map(r=>`
+    <tr>
+      <td style="font-size:12px;color:var(--ink-2);padding:6px 8px 6px 0;white-space:nowrap">${r.label}</td>
+      <td style="padding:6px 6px 6px 0">
+        <select id="dx_${r.f}" style="width:100%">${fontOptions(f[r.f])}</select>
+      </td>
+      <td style="padding:6px 6px 6px 0;width:76px">
+        <input id="dx_${r.s}" type="number" min="6" max="96" step="0.5"
+          value="${f[r.s]}" style="width:100%">
+      </td>
+      <td style="padding:6px 0;width:76px">
+        <input id="dx_${r.l}" type="number" min="6" max="120" step="0.5"
+          value="${f[r.l]}" style="width:100%">
+      </td>
+    </tr>`).join('');
+
+  openModal(`<h3>Word 导出格式</h3>
+    <div style="max-height:60vh;overflow-y:auto;padding-right:4px">
+      <div class="dx-sec-h">字体与行距</div>
+      <table style="width:100%;border-collapse:collapse">
+        <thead><tr>
+          <th style="text-align:left;font-size:11px;color:var(--ink-3);font-weight:500;padding-bottom:4px">层级</th>
+          <th style="text-align:left;font-size:11px;color:var(--ink-3);font-weight:500">字体</th>
+          <th style="text-align:left;font-size:11px;color:var(--ink-3);font-weight:500">字号pt</th>
+          <th style="text-align:left;font-size:11px;color:var(--ink-3);font-weight:500">行距pt</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+
+      <div class="dx-sec-h" style="margin-top:16px">数字与字母字体</div>
+      <select id="dx_font_num" style="width:100%">${fontOptions(f.font_num)}</select>
+
+      <div class="dx-sec-h" style="margin-top:16px">页边距（磅，1 厘米 ≈ 28.35 磅）</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+        ${[['margin_top','上'],['margin_bottom','下'],['margin_left','左'],['margin_right','右']]
+          .map(([k,t])=>`<div>
+            <div style="font-size:10.5px;color:var(--ink-3);margin-bottom:3px">${t}</div>
+            <input id="dx_${k}" type="number" min="0" max="300" step="1"
+              value="${f[k]}" style="width:100%"></div>`).join('')}
+      </div>
+
+      <div class="dx-sec-h" style="margin-top:16px">首行缩进</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="dx_indent" type="number" min="0" max="200" step="2"
+          value="${f.indent}" style="width:96px">
+        <span style="font-size:11px;color:var(--ink-3)">磅（三号字两个字符 = 32 磅）</span>
+      </div>
+
+      <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin-top:16px">
+        <input id="dx_page_number" type="checkbox" ${f.page_number?'checked':''}
+          style="width:auto"> 页脚加页码
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn" onclick="previewDocx()">下载预览</button>
+      <button class="btn pri" onclick="saveDocxFormat()">保存</button>
+    </div>`);
+}
+
+function readDocxForm(){
+  const out = {};
+  DX_ROWS.forEach(r=>{
+    out[r.f] = ($('dx_'+r.f)||{}).value;
+    out[r.s] = ($('dx_'+r.s)||{}).value;
+    out[r.l] = ($('dx_'+r.l)||{}).value;
+  });
+  out.font_num = ($('dx_font_num')||{}).value;
+  ['margin_top','margin_bottom','margin_left','margin_right','indent'].forEach(k=>{
+    const el = $('dx_'+k); if(el) out[k] = el.value;
+  });
+  const pn = $('dx_page_number');
+  out.page_number = !!(pn && pn.checked);
+  return out;
+}
+
+async function saveDocxFormat(){
+  const fmt = readDocxForm();
+  const j = await jput('/api/docx/format', {format: fmt});
+  if(!j.ok){ toast(j.error||'保存失败', true); return; }
+  DX.fmt = j.format;
+  closeModal();
+  paintDocxBrief();
+  toast('导出格式已保存');
+}
+
+async function previewDocx(){
+  const fmt = DX.fmt && $('dx_font_body') ? readDocxForm() : null;
+  const r = await fetch('/api/docx/preview', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({format: fmt || DX.fmt}),
+  });
+  if(!r.ok){ toast('预览生成失败', true); return; }
+  const blob = await r.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = '格式预览.docx'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url), 3000);
+  toast('预览已下载，用 Word 打开看效果');
+}
+
+async function resetDocxFormat(){
+  if(!DX.defaults){ await loadDocxFormat(); }
+  if(!confirm('恢复成公文标准格式？')) return;
+  const j = await jput('/api/docx/format', {format: DX.defaults});
+  if(!j.ok){ toast('恢复失败', true); return; }
+  DX.fmt = j.format;
+  paintDocxBrief();
+  toast('已恢复公文默认格式');
 }
 
 /* ═════════ 技法自定义 ═════════ */
@@ -4801,9 +5435,117 @@ async function legacySearch(){
       <div style="font-size:11.5px;color:var(--ink-3);margin-top:8px;line-height:1.6">${r.snip||''}</div>
     </div>`).join('');
 }
+/* 旧稿空白页的导入指引（未建过索引时显示） */
+function legacyGuide(){
+  return `<div class="lg-guide">
+    <div class="lg-guide-h">
+      <span class="lg-guide-icon">◫</span>
+      <b>还没有旧稿索引</b>
+    </div>
+    <div class="lg-guide-core">
+      <b>一个文件夹 = 一个项目</b>。
+      选到<b>事件目录</b>那一层，别选上级大目录——否则几十个事件会混成一个。
+    </div>
+    <pre class="lg-tree">我的旧稿/
+└── 2024/                        ← 年份
+    └── 10/                      ← 月份
+        ├── 20241009报市委提请支持事项/   ← ✅ 选这一层
+        │   ├── 【原稿】提请支持事项.docx
+        │   ├── 【核改】提请支持事项.docx
+        │   └── 【以此准】提请支持事项.docx
+        └── 20241014市长工作谈话/        ← ✅ 也是一个项目
+            └── 谈话参考材料.docx</pre>
+    <div class="lg-guide-act">
+      <button class="btn pri" onclick="openFolderImport()">选文件夹导入</button>
+      <button class="btn" onclick="showLegacyGuide()">完整导入指引</button>
+    </div>
+    <div class="lg-guide-tip">
+      原文件一个字都不会动，只读不写。支持 .docx / .doc / .wps / .txt / .md / .rtf。
+    </div>
+  </div>`;
+}
+
+function showLegacyGuide(){
+  openModal(`<h3>旧稿导入指引</h3>
+    <div style="max-height:62vh;overflow-y:auto;padding-right:6px;
+                font-size:12.5px;line-height:1.9;color:var(--ink-2)">
+
+      <div class="lg-h">一、核心原则</div>
+      <p><b>一个文件夹 = 一个项目。</b>你选的文件夹里的所有文档，收成一个项目的素材来源；
+      项目名就用文件夹名。要导十个项目，就分别选十个文件夹，不要选它们的上一层。</p>
+
+      <div class="lg-h">二、推荐的文件夹架构</div>
+      <pre class="lg-tree">我的旧稿/
+└── 2024/
+    └── 10/
+        ├── 20241009报市委提请支持事项/
+        │   ├── 【以此为准】提请支持事项的请示.docx
+        │   ├── 提请支持事项的请示-核改稿v1.docx
+        │   ├── 提请支持事项的请示-核改稿v2.docx
+        │   └── 相关素材.docx
+        └── 20241014市长工作谈话/
+            ├── 谈话参考材料.docx
+            └── 谈话要点.docx</pre>
+      <table class="lg-tb">
+        <tr><th>层级</th><th>内容</th><th>作用</th></tr>
+        <tr><td>第 1 层</td><td>根目录</td><td>所有文稿的总目录</td></tr>
+        <tr><td>第 2 层</td><td>年份 2024</td><td>按年批量筛选</td></tr>
+        <tr><td>第 3 层</td><td>月份 10</td><td>同上</td></tr>
+        <tr><td>第 4 层</td><td><b>事件目录</b></td><td><b>导入单元，选这一层</b></td></tr>
+      </table>
+      <p>事件目录名建议「日期 + 事由」，如 <code>20241009报市委提请支持事项</code>。
+      工具会从文件夹名识别日期，检索时按这个排。</p>
+
+      <div class="lg-h">三、文件夹里放什么</div>
+      <p><b>同一篇稿的多个版本</b>：文件名带 v1 / v2 / 核改 / 以此为准 / 领导审定 的，
+      按修改时间排成一条版本链，自动编号。</p>
+      <p><b>其他材料</b>：一个事件文件夹只能建一条版本链。混了多个文种时，
+      导入时选「每个文件单独一个文档」。</p>
+
+      <div class="lg-h">四、文件命名建议</div>
+      <table class="lg-tb">
+        <tr><th>前缀</th><th>含义</th><th>处理</th></tr>
+        <tr><td>【原稿】【初稿】</td><td>最早一版</td><td>排在链首</td></tr>
+        <tr><td>【核改】【修改】</td><td>中间稿</td><td>排在链中</td></tr>
+        <tr><td>【以此为准】【定稿】【领导审定】</td><td>最终版</td><td>排在链尾</td></tr>
+        <tr><td>【素材】【参考】</td><td>非稿件</td><td>默认不勾选</td></tr>
+      </table>
+      <p>没有前缀也能导，退回按修改时间排序。但同步软件可能改乱时间，有前缀最稳。</p>
+
+      <div class="lg-h">五、会被读和会被跳过的</div>
+      <p><b>会导入</b>：.docx / .doc / .wps / .txt / .md / .rtf，子文件夹一并扫描。</p>
+      <p><b>自动跳过</b>：<code>~$</code> 开头的 Office 临时文件、
+      <code>.sync-conflict</code> 同步冲突副本、隐藏文件、抽不出正文的文件
+      （会列出来告诉你哪几个没读到）。</p>
+      <p>.doc 和 .wps 是老格式，Windows / Linux 上需要装 LibreOffice。</p>
+
+      <div class="lg-h">六、导入步骤</div>
+      <p>1. 点「选文件夹导入」，选到<b>事件目录</b>那一层；<br>
+         2. 工具扫描完列出全部文档，每行前有勾选框；<br>
+         3. 选导入方式：同一篇稿的几版选「全部作为同一篇稿的版本」，
+            混了多个文种选「每个文件单独一个文档」；<br>
+         4. 确认导入。</p>
+      <p><b>原文件不会动。</b>只读不写，只复制正文。</p>
+
+      <div class="lg-h">七、架构不是这样也没关系</div>
+      <p>全部堆在一个文件夹：能导，但所有稿会混进一个项目。<br>
+         文件散在各处：可以先在「设置 → 旧稿目录」指向最上层总目录，
+         工具会自动扫所有子目录、按文件夹归并成项目。<br>
+         文件名很随意：能导，但版本顺序靠修改时间猜，可能不准。</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">关闭</button>
+      <button class="btn pri" onclick="closeModal();openFolderImport()">开始导入</button>
+    </div>`);
+}
+
 async function loadLegacyProjects(){
   const j = await api('/api/legacy/projects');
   const g=$('legacyGrid'); if(!j.ok) return;
+  if(!j.total){
+    g.innerHTML = legacyGuide();
+    return;
+  }
   g.innerHTML=`<div style="font-size:12px;color:var(--ink-3);grid-column:1/-1;margin-bottom:6px">
     共 ${j.total} 个项目目录（按日期倒序，显示前 80）</div>` +
     (j.projects||[]).slice(0,80).map(p=>`
@@ -5043,6 +5785,11 @@ async function loadTechnique(docType){
       }
     }
   }catch(e){ console.warn('deep link', e); }
+
+  // 没有 ?doc= 深链时，按上次的状态恢复
+  if(!new URLSearchParams(location.search).get('doc')){
+    await restoreUiState();
+  }
 })();
 </script>
 </body>

@@ -131,9 +131,82 @@ SIZE_TITLE = 22     # 二号
 LINE = 30           # 固定行距 30 磅
 INDENT = 32         # 首行缩进 2 字符
 
+# 导出格式默认值。设置页可整体覆盖，存在 config.json 的 docx 段。
+DEFAULT_FORMAT = {
+    # 字体
+    "font_title": F_H1,        # 标题
+    "font_h1": F_H2,           # 一级小标题（##）
+    "font_h2": F_H3,           # 二级小标题（###）
+    "font_h3": F_BODY,         # 三级小标题（####，默认正文加粗）
+    "font_body": F_BODY,       # 正文
+    "font_num": F_NUM,         # 数字与字母
+    # 字号（磅）
+    "size_title": SIZE_TITLE,
+    "size_h1": SIZE_BODY,
+    "size_h2": SIZE_BODY,
+    "size_h3": SIZE_BODY,
+    "size_body": SIZE_BODY,
+    # 行距（磅，固定值）
+    "line_title": 34,
+    "line_h1": LINE,
+    "line_h2": LINE,
+    "line_h3": LINE,
+    "line_body": LINE,
+    # 首行缩进（磅），0 表示不缩进
+    "indent": INDENT,
+    # 页边距（磅），1cm ≈ 28.35pt
+    "margin_top": 72,
+    "margin_bottom": 72,
+    "margin_left": 80,
+    "margin_right": 80,
+    # 页面尺寸（磅）
+    "page_width": 595,
+    "page_height": 842,
+    # 页码
+    "page_number": True,
+    "page_number_size": 14,
+}
 
-def to_docx(title, body, page_number=True):
-    """按公文规格生成 docx，理解 md 结构。返回 bytes。"""
+
+def normalize_format(raw):
+    """把外部传入的格式配置整理成完整、类型正确的字典。"""
+    fmt = dict(DEFAULT_FORMAT)
+    if not isinstance(raw, dict):
+        return fmt
+    for k, default in DEFAULT_FORMAT.items():
+        if k not in raw:
+            continue
+        v = raw[k]
+        if isinstance(default, bool):
+            fmt[k] = bool(v)
+        elif isinstance(default, int):
+            try:
+                fmt[k] = int(float(v))
+            except (TypeError, ValueError):
+                pass
+        elif isinstance(default, str):
+            v = (v or "").strip()
+            if v:
+                fmt[k] = v
+    # 夹到合理区间，防止 0 行距把文档排成一坨
+    for k, lo, hi in (("size_body", 6, 72), ("size_title", 8, 96),
+                      ("size_h1", 6, 72), ("size_h2", 6, 72),
+                      ("size_h3", 6, 72), ("size_body", 6, 72),
+                      ("line_title", 6, 120), ("line_h1", 6, 120),
+                      ("line_h2", 6, 120), ("line_h3", 6, 120),
+                      ("line_body", 6, 120), ("indent", 0, 200),
+                      ("margin_top", 0, 300), ("margin_bottom", 0, 300),
+                      ("margin_left", 0, 300), ("margin_right", 0, 300)):
+        fmt[k] = max(lo, min(hi, fmt[k]))
+    return fmt
+
+
+def to_docx(title, body, page_number=None, fmt=None):
+    """按公文规格生成 docx，理解 md 结构。返回 bytes。
+
+    fmt 为 normalize_format() 整理过的格式配置；不传用默认值。
+    page_number 显式传入时覆盖 fmt 里的设置（兼容老调用）。
+    """
     import io
     import zipfile
 
@@ -142,18 +215,25 @@ def to_docx(title, body, page_number=True):
     from docx.oxml.ns import qn
     from docx.shared import Pt
 
+    F = normalize_format(fmt)
+    if page_number is not None:
+        F["page_number"] = bool(page_number)
+
     doc = Document()
     sec = doc.sections[0]
-    sec.page_width, sec.page_height = Pt(595), Pt(842)      # A4
-    sec.top_margin = sec.bottom_margin = Pt(72)
-    sec.left_margin = sec.right_margin = Pt(80)
+    sec.page_width = Pt(F["page_width"])
+    sec.page_height = Pt(F["page_height"])
+    sec.top_margin = Pt(F["margin_top"])
+    sec.bottom_margin = Pt(F["margin_bottom"])
+    sec.left_margin = Pt(F["margin_left"])
+    sec.right_margin = Pt(F["margin_right"])
 
     blocks = parse_blocks(body)
 
     # 文档标题：传入 title 时用它，并跳过正文首个 h1——
     # 公文里 h1 通常就是标题本身，重复输出会出现两行标题。
     if title:
-        _para_title(doc, title)
+        _para_title(doc, title, F)
     skip_first_h1 = bool(title and blocks and blocks[0]["type"] == "h1")
 
     started = False
@@ -162,30 +242,30 @@ def to_docx(title, body, page_number=True):
             continue
         t = b["type"]
         if t == "hr":
-            _para_blank(doc)
+            _para_blank(doc, F)
             continue
         if t == "h1":
-            _para_title(doc, b["text"])
+            _para_title(doc, b["text"], F)
         elif t == "h2":
-            _para_heading(doc, b["text"], F_H2, bold=False)
+            _para_heading(doc, b["text"], F["font_h1"], F, "h1", bold=False)
         elif t == "h3":
-            _para_heading(doc, b["text"], F_H3, bold=False)
+            _para_heading(doc, b["text"], F["font_h2"], F, "h2", bold=False)
         elif t in ("h4", "h5", "h6"):
-            _para_heading(doc, b["text"], F_BODY, bold=True)
+            _para_heading(doc, b["text"], F["font_h3"], F, "h3", bold=True)
         elif t == "ul":
-            _para_body(doc, b["text"], prefix="· ", indent_first=0,
+            _para_body(doc, b["text"], F, prefix="· ", indent_first=0,
                        indent_left=2)
         elif t == "ol":
-            _para_body(doc, b["text"], prefix=f'{b.get("num", "1")}. ',
+            _para_body(doc, b["text"], F, prefix=f'{b.get("num", "1")}. ',
                        indent_first=0, indent_left=2)
         elif t == "quote":
-            _para_body(doc, b["text"], font=F_H3, indent_first=2)
+            _para_body(doc, b["text"], F, font=F["font_h2"])
         else:
-            _para_body(doc, b["text"])
+            _para_body(doc, b["text"], F)
         started = True
 
-    if page_number:
-        _add_page_number(sec)
+    if F["page_number"]:
+        _add_page_number(sec, F)
 
     buf = io.BytesIO()
     doc.save(buf)
@@ -206,8 +286,10 @@ def _add_run(para, text, font, size=SIZE_BODY, bold=False, italic=False):
     return r
 
 
-def _add_inline(para, text, font, size=SIZE_BODY, base_bold=False):
-    """按行内样式拆 run，数字与字母绑 Times New Roman。"""
+def _add_inline(para, text, font, size=SIZE_BODY, base_bold=False,
+                num_font=None):
+    """按行内样式拆 run，数字与字母绑数字字体（默认 Times New Roman）。"""
+    num_font = num_font or F_NUM
     num_re = re.compile(r"[0-9A-Za-z%．.\-—%]+")
     for seg, style in inline_runs(text):
         bold = base_bold or ("bold" in style)
@@ -217,66 +299,78 @@ def _add_inline(para, text, font, size=SIZE_BODY, base_bold=False):
         for m in num_re.finditer(seg):
             if m.start() > pos:
                 _add_run(para, seg[pos:m.start()], use_font, size, bold, italic)
-            _add_run(para, m.group(0), F_NUM, size, bold, italic)
+            _add_run(para, m.group(0), num_font, size, bold, italic)
             pos = m.end()
         if pos < len(seg):
             _add_run(para, seg[pos:], use_font, size, bold, italic)
 
 
-def _fmt(para, line=LINE, first_indent=None, left=None, align=None):
+def _fmt(para, line=LINE, first_indent=None, left=None, align=None,
+         char_size=SIZE_BODY):
     from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
     from docx.shared import Pt
     pf = para.paragraph_format
     pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
     pf.line_spacing = Pt(line)
     if first_indent is not None:
+        # 首行缩进按半个字号算：2 字符 = 1 个字宽
         pf.first_line_indent = Pt(first_indent)
     if left is not None:
-        pf.left_indent = Pt(left * SIZE_BODY / 2)
+        pf.left_indent = Pt(left * char_size / 2)
     if align is not None:
         para.alignment = align
 
 
-def _para_title(doc, text):
+def _para_title(doc, text, F):
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     p = doc.add_paragraph()
-    _fmt(p, line=34, align=WD_ALIGN_PARAGRAPH.CENTER)
-    _add_run(p, strip_inline(text), F_H1, SIZE_TITLE)
+    _fmt(p, line=F["line_title"], align=WD_ALIGN_PARAGRAPH.CENTER,
+         char_size=F["size_title"])
+    _add_run(p, strip_inline(text), F["font_title"], F["size_title"])
 
 
-def _para_heading(doc, text, font, bold=False):
+def _para_heading(doc, text, font, F, level, bold=False):
     p = doc.add_paragraph()
-    _fmt(p, first_indent=INDENT)
-    _add_inline(p, text, font, SIZE_BODY, base_bold=bold)
+    _fmt(p, line=F["line_" + level], first_indent=F["indent"],
+         char_size=F["size_" + level])
+    _add_inline(p, text, font, F["size_" + level], base_bold=bold,
+                num_font=F["font_num"])
 
 
-def _para_body(doc, text, font=F_BODY, prefix="", indent_first=INDENT,
+def _para_body(doc, text, F=None, font=None, prefix="", indent_first=None,
                indent_left=None):
+    F = F or normalize_format(None)
+    font = font or F["font_body"]
+    if indent_first is None:
+        indent_first = F["indent"]
     p = doc.add_paragraph()
-    _fmt(p, first_indent=indent_first, left=indent_left)
+    _fmt(p, line=F["line_body"], first_indent=indent_first, left=indent_left,
+         char_size=F["size_body"])
     if prefix:
-        _add_run(p, prefix, font, SIZE_BODY)
-    _add_inline(p, text, font)
+        _add_run(p, prefix, font, F["size_body"])
+    _add_inline(p, text, font, F["size_body"], num_font=F["font_num"])
 
 
-def _para_blank(doc):
+def _para_blank(doc, F=None):
+    F = F or normalize_format(None)
     p = doc.add_paragraph()
-    _fmt(p, first_indent=0)
-    _add_run(p, "", F_BODY)
+    _fmt(p, line=F["line_body"], first_indent=0, char_size=F["size_body"])
+    _add_run(p, "", F["font_body"], F["size_body"])
 
 
-def _add_page_number(sec):
+def _add_page_number(sec, F=None):
     """页脚居中页码（域）。"""
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
     from docx.shared import Pt
 
+    F = F or normalize_format(None)
     p = sec.footer.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     r = p.add_run()
-    r.font.name = F_NUM
-    r.font.size = Pt(14)
+    r.font.name = F["font_num"]
+    r.font.size = Pt(F["page_number_size"])
     fld = OxmlElement("w:fldSimple")
     fld.set(qn("w:instr"), "PAGE")
     r._element.addnext(fld)

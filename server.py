@@ -10,6 +10,7 @@ import sqlite3
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from urllib.parse import quote
 
@@ -21,6 +22,7 @@ import catman
 import db
 import differ
 import extract
+import fontscan
 import materials as mat
 import index_legacy
 import tagger
@@ -34,6 +36,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(BASE, "web")
 
 app = Flask(__name__, static_folder=None)
+app.config['MAX_CONTENT_LENGTH'] = 60 * 1024 * 1024  # 上传上限 60MB
 
 DOC_TYPES = [
     "报告", "汇报稿", "讲话稿", "主持词", "主持讲话", "发言", "致辞",
@@ -602,6 +605,81 @@ def api_version_save(did):
               stat=differ.summarize(changes) if changes else {})
 
 
+@app.route("/api/docs/<int:did>/versions/import", methods=["POST"])
+def api_version_import(did):
+    """把文件导入成版本，可指定插在第几版之后。
+
+    at 为空 = 追加到末尾；at=N = 插到 vN 之后，原来的 vN+1 及以后依次后移，
+    版本号与版本链的 diff 关系全部重算。
+    """
+    conn = db.get_conn()
+    doc = conn.execute("SELECT * FROM doc WHERE id=?", (did,)).fetchone()
+    if not doc:
+        return err("稿件不存在", 404)
+
+    d = request.get_json(force=True) or {}
+    raw_items = d.get("items")
+    if not raw_items:
+        return err("没有可导入的文件")
+    at = d.get("at")           # None / 0 = 末尾，N = 插到 vN 之后
+
+    rows = conn.execute(
+        "SELECT * FROM version WHERE doc_id=? ORDER BY n", (did,)).fetchall()
+    versions = [dict(r) for r in rows]
+
+    # 目标插入位置：版本列表下标
+    if at in (None, "", 0, "0"):
+        pos = len(versions)
+    else:
+        pos = int(at)
+        if pos < 0 or pos > len(versions):
+            return err("插入位置超出范围")
+
+    imported = []
+    for it in raw_items:
+        body = (it.get("body") or "").strip()
+        if not body:
+            continue
+        imported.append({
+            "body": body,
+            "note": (it.get("note") or "").strip(),
+            "source": it.get("source") or "import",
+            "fmt": it.get("fmt") or "md",
+        })
+    if not imported:
+        return err("这些文件里没有可用正文")
+
+    # 先给被顶开的版本腾地方：从后往前加 n，避免唯一约束冲突
+    tail = versions[pos:]
+    offset = len(imported)
+    for v in reversed(tail):
+        conn.execute("UPDATE version SET n=? WHERE id=?", (v["n"] + offset, v["id"]))
+
+    # 插入新版本，n 从 pos+1 开始
+    base = (versions[pos - 1]["n"] if pos > 0 else 0)
+    new_ids = []
+    for i, item in enumerate(imported, 1):
+        plain_len = len(mdconv.strip_md(item["body"])) if item["fmt"] == "md" \
+            else len(item["body"])
+        cur = conn.execute(
+            """INSERT INTO version (doc_id, n, body, source, char_count, note, fmt)
+               VALUES (?,?,?,?,?,?,?)""",
+            (did, base + i, item["body"], item["source"], plain_len,
+             item["note"], item["fmt"]))
+        new_ids.append(cur.lastrowid)
+
+    # 全部重排成 v1..vN，再整体重建 diff 关系
+    all_rows = conn.execute(
+        "SELECT id FROM version WHERE doc_id=? ORDER BY n", (did,)).fetchall()
+    for idx, r in enumerate(all_rows, 1):
+        conn.execute("UPDATE version SET n=? WHERE id=?", (idx, r["id"]))
+    rebuild_doc_changes(conn, did)
+    conn.commit()
+
+    return ok(imported=len(new_ids), ids=new_ids,
+              total=len(all_rows), at=pos)
+
+
 @app.route("/api/versions/<int:vid>/note", methods=["PUT"])
 def api_version_note(vid):
     """版本链上标注「这轮改了什么」。"""
@@ -706,6 +784,60 @@ def api_materials(pid):
               conflicts=[dict(r) for r in confs])
 
 
+@app.route("/api/projects/<int:pid>/materials/preview", methods=["POST"])
+def api_material_preview(pid):
+    """只切分不写库，返回切块预览供用户确认/调整。"""
+    d = request.get_json(force=True) or {}
+    path = d.get("path") or ""
+    text = d.get("text")
+    src = path
+    if text is None:
+        if not path or not os.path.isfile(path):
+            return err("文件不存在")
+        text, method = extract.extract_text(path)
+        if not text:
+            return err("无法提取正文")
+    else:
+        method = "pasted"
+    items = mat.split_materials(text, src)
+    return ok(items=[{"section": sec, "content": body, "line": ln}
+                     for sec, body, ln in items],
+              method=method, src=os.path.basename(src) if src else "",
+              source_file=src, total=len(items))
+
+
+@app.route("/api/projects/<int:pid>/materials/commit", methods=["POST"])
+def api_material_commit(pid):
+    """用户确认过的切块直接入库（可带人工调整与来源标注）。"""
+    d = request.get_json(force=True) or {}
+    items = d.get("items") or []
+    src = d.get("source_file") or ""
+    label = (d.get("source_label") or "").strip()
+    rows = []
+    for it in items:
+        body = (it.get("content") or "").strip()
+        if not body:
+            continue
+        rows.append((it.get("section") or "", body, it.get("line") or 0,
+                     (it.get("source") or label or src or "")))
+    if not rows:
+        return err("没有可入库的条目")
+
+    conn = db.get_conn()
+    base_seq = conn.execute(
+        "SELECT COALESCE(MAX(seq),0) m FROM material WHERE project_id=?", (pid,)
+    ).fetchone()["m"]
+    for i, (sec, body, ln, source) in enumerate(rows, 1):
+        conn.execute(
+            """INSERT INTO material
+               (project_id, section, content, source_file, source_line, seq)
+               VALUES (?,?,?,?,?,?)""",
+            (pid, sec, body, source or src, ln, base_seq + i))
+    conn.commit()
+    n_conf = rebuild_conflicts(pid)
+    return ok(imported=len(rows), conflicts=n_conf)
+
+
 @app.route("/api/projects/<int:pid>/materials/import", methods=["POST"])
 def api_material_import(pid):
     """从文件导入素材：自动切分 + 检测口径冲突。"""
@@ -740,6 +872,107 @@ def api_material_import(pid):
     conn.commit()
     n_conf = rebuild_conflicts(pid)
     return ok(imported=len(items), method=method, conflicts=n_conf)
+
+
+@app.route("/api/upload", methods=["POST"])
+def api_upload():
+    """浏览器拖上来的文件：存到临时目录，返回路径交给后续导入流程。
+
+    走 multipart 是因为浏览器拖拽拿到的是 File 对象，
+    拿不到本机绝对路径（安全限制）。
+    """
+    files = request.files.getlist("files")
+    if not files:
+        return err("没有收到文件")
+    up_dir = os.path.join(paths.DATA_DIR, "uploads")
+    os.makedirs(up_dir, exist_ok=True)
+    saved = []
+    for f in files:
+        name = os.path.basename(f.filename or "file")
+        if not name:
+            continue
+        safe = re.sub(r"[^\w.\u4e00-\u9fa5\-]+", "_", name)[:120]
+        dest = os.path.join(up_dir, safe)
+        base, ext = os.path.splitext(dest)
+        i = 1
+        while os.path.exists(dest):
+            dest = f"{base}_{i}{ext}"
+            i += 1
+        f.save(dest)
+        saved.append({"name": name, "path": dest,
+                      "size": os.path.getsize(dest)})
+    if not saved:
+        return err("文件名为空")
+    return ok(files=saved)
+
+
+@app.route("/api/docs/<int:did>/versions/import/upload", methods=["POST"])
+def api_version_import_upload(did):
+    """拖拽导入版本：接收文件 → 抽正文 → 转 md → 建成版本。
+
+    表单字段：files（多文件）、at（插到第几版之后，空=末尾）、
+    each（1=每个文件各成一版，0=全部合成一版）
+    """
+    files = request.files.getlist("files")
+    if not files:
+        return err("没有收到文件")
+    at = request.form.get("at") or ""
+    each = request.form.get("each") == "1"
+
+    tmpdir = tempfile.mkdtemp(prefix="wenmo-ver-")
+    items = []
+    skipped = []
+    try:
+        for f in files:
+            name = os.path.basename(f.filename or "file")
+            dest = os.path.join(tmpdir, name)
+            f.save(dest)
+            try:
+                text, method = extract.extract_text(dest)
+            except Exception as e:                     # noqa: BLE001
+                skipped.append({"name": name, "why": str(e)[:60]})
+                continue
+            if not text or not text.strip():
+                skipped.append({"name": name, "why": "抽不出正文"})
+                continue
+            md, stat = mdimport.to_markdown(text)
+            items.append({
+                "body": md,
+                "note": f"从 {name} 导入",
+                "source": "import",
+                "fmt": "md",
+                "name": name,
+                "stat": stat,
+                "method": method,
+            })
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+    if not items:
+        return err("这些文件都抽不出正文" +
+                   ("：" + "；".join(f"{s['name']}（{s['why']}）"
+                                    for s in skipped[:3]) if skipped else ""))
+
+    if each:
+        payload = [{"body": it["body"], "note": it["note"],
+                    "source": it["source"]} for it in items]
+    else:
+        body = "\n\n".join(it["body"] for it in items)
+        note = "从 " + "、".join(it["name"] for it in items[:3])
+        if len(items) > 3:
+            note += f" 等 {len(items)} 个文件"
+        note += " 合并导入"
+        payload = [{"body": body, "note": note, "source": "import"}]
+
+    # 复用插入逻辑
+    with app.test_request_context(json={"items": payload, "at": at}):
+        resp = api_version_import(did)
+    data = resp.get_json()
+    if data.get("ok"):
+        data["files"] = [it["name"] for it in items]
+        data["skipped"] = skipped
+        data["stat"] = [it["stat"] for it in items]
+    return jsonify(data)
 
 
 @app.route("/api/materials/<int:mid>", methods=["PUT", "DELETE"])
@@ -924,7 +1157,8 @@ def api_export_docx(vid):
             body = "\n".join(
                 ("# " + ln) if i == 0 else ln
                 for i, ln in enumerate(body.split("\n")) if ln.strip())
-        data = mdconv.to_docx(doc["title"], body)
+        fmt = mdconv.normalize_format(paths.setting("docx") or {})
+        data = mdconv.to_docx(doc["title"], body, fmt=fmt)
     except Exception as e:
         return err(f"生成 docx 失败：{e}", 500)
 
@@ -1362,6 +1596,66 @@ def _save_skills_conf(patch):
     os.chmod(tmp, 0o600)
     os.replace(tmp, paths.CONFIG_PATH)
     paths.clear_cache()
+
+
+# ============ docx 导出格式 ============
+@app.route("/api/fonts")
+def api_fonts():
+    """宿主机已安装的字体名，供设置页下拉选择。"""
+    return ok(fonts=fontscan.font_names())
+
+
+@app.route("/api/docx/format", methods=["GET", "PUT"])
+def api_docx_format():
+    conn_ok = True
+    if request.method == "GET":
+        fmt = mdconv.normalize_format(paths.setting("docx") or {})
+        return ok(format=fmt, defaults=mdconv.DEFAULT_FORMAT)
+
+    d = request.get_json(force=True) or {}
+    fmt = mdconv.normalize_format(d.get("format") or d)
+
+    cfg = paths.config() or {}
+    if not isinstance(cfg, dict):
+        cfg = {}
+    cfg["docx"] = fmt
+    os.makedirs(paths.DATA_DIR, exist_ok=True)
+    tmp = paths.CONFIG_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, paths.CONFIG_PATH)
+    paths.clear_cache()
+    return ok(format=fmt)
+
+
+@app.route("/api/docx/preview", methods=["POST"])
+def api_docx_preview():
+    """用示例文稿按当前格式生成 docx，直接下载看效果。"""
+    from flask import send_file as _send
+    d = request.get_json(silent=True) or {}
+    fmt = mdconv.normalize_format(d.get("format") or paths.setting("docx") or {})
+    sample = d.get("body") or (
+        "# 关于近期重点工作安排的通知\n\n"
+        "各有关单位：\n\n"
+        "为扎实推进年度重点任务，现就有关事项通知如下。\n\n"
+        "## 一、提高思想认识\n\n"
+        "要充分认识当前工作的重要性，把思想统一到决策部署上来。"
+        "全年任务完成率达到 96%，较上年提高 5 个百分点。\n\n"
+        "## 二、明确工作重点\n\n"
+        "### （一）压实工作责任\n\n"
+        "各地区各部门要对照任务清单，逐项明确责任人和完成时限。\n\n"
+        "### （二）强化督导检查\n\n"
+        "建立定期调度机制，及时发现问题、解决问题。\n\n"
+        "#### 1.台账管理\n\n"
+        "重点工作全部纳入台账，实行销号管理。\n"
+    )
+    title = d.get("title") or "关于近期重点工作安排的通知"
+    data = mdconv.to_docx(title, sample, fmt=fmt)
+    return _send(io.BytesIO(data), as_attachment=True,
+                 download_name="格式预览.docx",
+                 mimetype="application/vnd.openxmlformats-officedocument."
+                          "wordprocessingml.document")
 
 
 @app.route("/api/skills")
