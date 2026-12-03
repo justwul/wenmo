@@ -305,12 +305,14 @@ def conflict_signature(text):
     年份进签名是关键：2025 年某指标 10 万与 2026 年同名指标 11 万
     是不同口径，不该判为冲突。
     """
-    sigs = []
+    out = []
     for m in NUM_RE.finditer(text):
         anchor = _metric_anchor(text, m.start())
         year = _year_tag(text, m.start())
-        sigs.append(f"{year}|{anchor or '▢'}▢{m.group(2)}")
-    return sigs
+        sig = f"{year}|{anchor or '▢'}▢{m.group(2)}"
+        # 数值与单位跟着签名一起给出，避免再和 find_numbers 的结果 zip 对齐
+        out.append((sig, m.group(1), m.group(2) or ""))
+    return out
 
 
 def _brief_signature(content, limit=24):
@@ -349,11 +351,13 @@ def detect_conflicts(materials):
     for mid, content in materials:
         if mid in explicit_ids:
             continue
-        nums = find_numbers(content)
         sigs = conflict_signature(content)
-        if len(nums) != len(sigs):
+        # 原来要求与 find_numbers 等长，但那边过滤年份、这边不过滤，
+        # 公文素材几乎必带年份 → 永远不等 → 整条跳过，冲突检测形同虚设。
+        # 现在签名自带数值与单位，直接遍历即可。
+        if not sigs:
             continue
-        for (val, unit, _), sig in zip(nums, sigs):
+        for sig, val, unit in sigs:
             anchor = sig.split("|")[-1].split("▢")[0]
             if len(anchor) < 3:      # 锚点太弱，不参与比对，避免噪声
                 continue

@@ -30,7 +30,7 @@ import zipfile
 BASE = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(BASE, "dist")
 CACHE = os.path.join(BASE, ".build-cache")
-VERSION = "1.0.2"
+VERSION = "1.1.0"
 PBS_TAG = "20261124"
 PY_VER = "3.12.16"
 
@@ -53,7 +53,7 @@ APP_FILES = [
     "wordcheck.py", "differ.py", "materials.py", "mdconv.py", "mdimport.py",
     "index_legacy.py", "webfetch.py", "extract.py", "ocr.py", "backup.py",
     "fontscan.py",          # 读宿主机字体，设置页要用
-    "run.py", "requirements.txt", "README.md", "LICENSE",
+    "run.py", "requirements.txt", "README.md", "CHANGELOG.md", "LICENSE",
 ]
 
 # 自检：白名单里的文件必须都在，漏一个就是打出一个跑不起来的包
@@ -188,7 +188,31 @@ def install_deps(libs_dir, target):
         if mod not in hits:
             log(f"缺少 {mod}")
             raise SystemExit(1)
+
+    # 4) 预编译成 .pyc 一起打进包
+    precompile(libs_dir)
     log(f"依赖就绪（{len(hits)} 个包）")
+
+
+def precompile(d):
+    """把目录里的 .py 预编译成 .pyc。
+
+    预编译之后用户首次启动不会看到第三方库的 SyntaxWarning——jieba 里用的
+    是老式正则字面量，Python 3.12 一 import 就往终端打一串红字，双击启动的人
+    会以为包坏了。顺带省掉首次解释源码的时间。
+
+    用 CHECKED_HASH 而不是默认的时间戳校验：zip / tar 存的时间只有整秒精度，
+    解压后源文件 mtime 跟 pyc 里记的对不上，pyc 就被判失效、重新编译，
+    红字照样出来。按源码哈希校验就与 mtime 无关了。
+    """
+    import compileall
+    import py_compile
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        compileall.compile_dir(
+            d, quiet=2, force=True,
+            invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
 
 
 def copy_app(dst):

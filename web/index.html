@@ -641,6 +641,16 @@ button{cursor:pointer;border:none;background:none}
   margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--line-2);
 }
 
+/* 导出格式表 */
+.dx-th{
+  text-align:left;font-size:11px;color:var(--ink-3);
+  font-weight:500;padding-bottom:4px;
+}
+.dx-td{
+  font-size:12px;color:var(--ink-2);
+  padding:5px 6px 5px 0;vertical-align:middle;
+}
+
 /* 切块预览 */
 .imp-item{
   border:1px solid var(--line-2);border-radius:8px;
@@ -662,6 +672,78 @@ button{cursor:pointer;border:none;background:none}
   width:100%;box-sizing:border-box;font-size:12.5px;line-height:1.75;
   padding:6px 8px;border-radius:6px;border:1px solid var(--line-2);
   background:var(--surface);font-family:inherit;outline:none;resize:vertical;
+}
+
+/* 回收站 */
+.trash-row{
+  display:flex;align-items:center;gap:8px;padding:9px 4px;
+  border-bottom:1px solid var(--line-2);
+}
+.trash-row:last-child{border-bottom:none}
+.trash-kind{
+  font-size:10.5px;color:var(--ink-3);flex-shrink:0;
+  background:var(--surface-2);border-radius:4px;padding:2px 6px;
+}
+.trash-info{flex:1;min-width:0}
+.trash-name{
+  font-size:12.5px;color:var(--ink);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;
+}
+.trash-sub{font-size:10.5px;color:var(--ink-3);margin-top:2px}
+
+/* 顶栏操作区 */
+.head-actions{display:flex;gap:6px;margin-left:auto;flex-shrink:0}
+.btn.danger{
+  background:transparent;color:var(--red);border:1px solid var(--red-soft);
+}
+.btn.danger:hover{background:var(--red-soft);color:var(--red)}
+
+/* 文稿标签页 */
+.doc-tabs{
+  display:flex;align-items:center;gap:2px;flex-shrink:0;
+  max-width:min(560px,52vw);overflow:hidden;
+}
+.doc-tab{
+  height:26px;padding:0 10px;border-radius:6px;border:none;cursor:pointer;
+  background:transparent;color:var(--ink-2);font-size:12px;font-family:inherit;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:132px;
+  transition:background var(--t),color var(--t);
+}
+.doc-tab:hover{background:var(--surface-3);color:var(--ink)}
+.doc-tab.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.doc-tab.add{
+  width:24px;padding:0;font-size:15px;color:var(--ink-3);
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.doc-tab.add:hover{background:var(--accent-soft);color:var(--accent)}
+.doc-more{position:relative;flex-shrink:0}
+.doc-more-btn{
+  width:24px;height:26px;border:none;background:transparent;cursor:pointer;
+  color:var(--ink-3);font-size:15px;border-radius:6px;line-height:1;
+}
+.doc-more-btn:hover{background:var(--surface-3);color:var(--ink)}
+.doc-menu{
+  display:none;position:absolute;top:30px;left:0;z-index:60;min-width:180px;
+  max-height:320px;overflow-y:auto;background:var(--surface);
+  border:1px solid var(--line);border-radius:8px;
+  box-shadow:0 10px 28px rgba(43,38,32,.14);padding:4px;
+}
+.doc-menu.on{display:block}
+.doc-menu-item{
+  padding:7px 10px;border-radius:6px;font-size:12.5px;cursor:pointer;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.doc-menu-item:hover{background:var(--surface-2)}
+.doc-menu-item.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+
+/* 旧稿摘要 */
+.legacy-snip{
+  font-size:11.5px;color:var(--ink-3);margin-top:8px;line-height:1.6;
+  word-break:break-word;
+}
+.legacy-snip mark{
+  background:var(--accent-soft);color:var(--accent);
+  padding:0 2px;border-radius:3px;
 }
 
 /* 旧稿导入指引 */
@@ -1093,7 +1175,13 @@ button{cursor:pointer;border:none;background:none}
 .md-btn:active{transform:translateY(.5px)}
 .md-btn.on{background:var(--accent);color:#fff;box-shadow:0 1px 3px rgba(180,83,58,.3)}
 .md-btn.on:hover{background:var(--accent-hover);color:#fff}
+.md-btn:disabled{opacity:.32;cursor:default}
+.md-btn:disabled:hover{background:transparent;color:inherit}
 .md-btn.wide{min-width:34px}
+.md-btn.txt{
+  min-width:auto;padding:0 8px;font-size:12px;font-weight:520;
+  letter-spacing:.2px;
+}
 .md-sep{width:1px;height:15px;background:var(--line);margin:0 3px;flex-shrink:0}
 .md-hint{
   margin-left:auto;font-size:11px;color:var(--ink-4);white-space:nowrap;
@@ -1141,10 +1229,24 @@ button{cursor:pointer;border:none;background:none}
 }
 .md-line.h1{font-size:21px;font-weight:700;line-height:1.6;text-align:center;
   margin:14px 0 18px;letter-spacing:.4px}
-.md-line.h2{font-size:16.5px;font-weight:650;line-height:1.7;margin:15px 0 5px}
-.md-line.h3{font-size:15.5px;font-weight:600;line-height:1.75;margin:11px 0 4px}
+/* 二三级标题由整行加粗语法表示，样式与一级一致：
+   两端对齐 + 首行空两格，靠字重区分 */
+.md-line.h2{font-size:17px;font-weight:650;line-height:1.8;
+  text-align:justify;text-indent:2em;margin:15px 0 5px}
+.md-line.subtitle{
+  font-size:17px;font-weight:650;line-height:1.9;
+  text-align:center;text-indent:0;margin:6px 0 18px;
+}
+.md-line.h_bold{font-size:16.5px;font-weight:650;line-height:1.8;
+  text-align:justify;text-indent:2em;margin:13px 0 4px}
+.md-line.h_bold_ital{font-size:16.5px;font-weight:600;font-style:italic;
+  line-height:1.8;text-align:justify;text-indent:2em;margin:11px 0 4px}
+.md-line.h3{font-size:15.5px;font-weight:600;line-height:1.8;
+  text-align:justify;text-indent:2em;margin:11px 0 4px}
 .md-line.h4{font-size:15.5px;font-weight:600;line-height:1.8;margin:9px 0 3px}
 .md-line.p{text-indent:2em}
+/* 抬头（主送单位）顶格 */
+.md-line.salutation{text-indent:0}
 .md-line.ul,.md-line.ol{text-indent:0;padding-left:2.1em}
 .md-line.ul::before{content:"·";position:absolute;left:1.05em;color:var(--ink-3);font-weight:700}
 .md-line.ol .md-num{position:absolute;left:.5em;color:var(--ink-3);font-size:.94em;
@@ -1186,7 +1288,7 @@ mark.wl-mark.neg{
 #mdFloat{position:fixed;display:none;z-index:90;background:var(--ink);
   border-radius:8px;padding:3px;box-shadow:var(--shadow-lg);gap:1px}
 #mdFloat.on{display:flex}
-#mdFloat button{min-width:28px;height:26px;padding:0 7px;border-radius:5px;
+#mdFloat button{min-width:28px;height:26px;padding:0 9px;border-radius:5px;
   color:#fff;font-size:12px;font-weight:600;transition:background var(--t);
   display:flex;align-items:center;justify-content:center}
 #mdFloat button:hover{background:rgba(255,255,255,.16)}
@@ -1230,6 +1332,7 @@ mark.wl-mark.neg{
     <button class="nav-btn" data-view="settings">设置</button>
   </nav>
   <div class="top-right" id="topStats"></div>
+  <button class="icon-btn" id="trashBtn" onclick="openTrash()" title="回收站">🗑</button>
   <button class="icon-btn" id="themeBtn" title="切换日/夜">◐</button>
 </div>
 
@@ -1250,22 +1353,32 @@ mark.wl-mark.neg{
 
     <main id="main">
       <div class="main-head">
-        <select id="docSwitch" class="btn" style="display:none;max-width:190px;padding:5px 8px"
-                onchange="switchDoc(this.value)"></select>
-        <div class="main-title" id="docTitle">未选择项目</div>
-        <button class="btn sm ghost" id="delDocBtn" style="display:none"
-                onclick="delDoc()">删稿</button>
-        <button class="btn sm" onclick="saveVersion()">保存版本</button>
-        <button class="btn sm" onclick="exportMd()">md</button>
-        <button class="btn sm" onclick="exportDocx()">docx</button>
-        <button class="btn sm ghost" id="packBtn" onclick="exportPack()">素材包</button>
+        <div class="doc-tabs" id="docTabs" style="display:none"></div>
+        <div class="doc-more" id="docMore" style="display:none">
+          <button class="doc-more-btn" onclick="toggleDocMenu(event)" title="更多文稿">⋯</button>
+          <div class="doc-menu" id="docMenu"></div>
+        </div>
+        <div class="main-title" id="docTitle" style="display:none">未选择项目</div>
+        <div class="head-actions" id="headActions" style="display:none">
+          <button class="btn sm" onclick="saveVersion()" title="保存当前编辑为新版本并重算改动">保存</button>
+          <button class="btn sm" onclick="saveAsNewVersion()" title="在保存基础上另存为一份新版本">新版</button>
+          <button class="btn sm" onclick="exportDocx()" title="导出 Word 文档">导出</button>
+          <button class="btn sm danger" id="delDocBtn" onclick="delDoc()" title="删除当前文稿">删除</button>
+        </div>
       </div>
       <div id="editorWrap">
         <div class="md-bar">
           <div class="md-group">
-            <button class="md-btn" data-cmd="h1" title="一级标题  Ctrl+1">H1</button>
-            <button class="md-btn" data-cmd="h2" title="二级标题  Ctrl+2">H2</button>
-            <button class="md-btn" data-cmd="h3" title="三级标题  Ctrl+3">H3</button>
+            <button class="md-btn" id="mdUndo" onclick="MD.undo()" title="撤销  Ctrl+Z" disabled>↶</button>
+            <button class="md-btn" id="mdRedo" onclick="MD.redo()" title="重做  Ctrl+Shift+Z" disabled>↷</button>
+          </div>
+          <span class="md-sep"></span>
+          <div class="md-group">
+            <button class="md-btn txt" data-cmd="title" title="主标题  Ctrl+1">主标题</button>
+            <button class="md-btn txt" data-cmd="subtitle" title="副标题  Ctrl+2">副标题</button>
+            <button class="md-btn txt" data-cmd="h1" title="一级标题  Ctrl+3">一级</button>
+            <button class="md-btn txt" data-cmd="h2" title="二级标题  Ctrl+4">二级</button>
+            <button class="md-btn txt" data-cmd="h3" title="三级标题  Ctrl+5">三级</button>
           </div>
           <span class="md-sep"></span>
           <div class="md-group">
@@ -1280,11 +1393,6 @@ mark.wl-mark.neg{
             <button class="md-btn" data-cmd="quote" title="引用">❝</button>
             <button class="md-btn" data-cmd="hr" title="分割线">─</button>
           </div>
-          <span class="md-hint">
-            <span class="md-kbd">/</span> 命令
-            <span class="md-kbd">Ctrl+B</span> 加粗
-            <span class="md-kbd">Tab</span> 缩进
-          </span>
         </div>
         <div id="mdArea">
           <div id="mdInput" contenteditable="true" spellcheck="false"
@@ -1497,7 +1605,7 @@ mark.wl-mark.neg{
 const S = {
   projects:[], cur:null, proj:null, docs:[], doc:null,
   versions:[], ver:null, materials:[], conflicts:[],
-  snippets:[], tags:[], activeTag:'', railTab:'mat', meta:{},
+  snippets:[], tags:[], activeTag:'', railTab:'ver', meta:{},
   lexicon:[], lexCats:{},
 };
 
@@ -1546,6 +1654,89 @@ $('themeBtn').onclick = ()=>{
   }catch(e){}
   applyTheme(saved || (sys?'dark':'light'));
 })();
+
+/* 属性值转义：onclick="fn('...')" 里的单引号必须处理，
+   否则文件名带 ' 就能闭合属性注入 JS。 */
+function escAttr(v){
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/* URL 白名单：只放行 http/https 与相对路径，挡掉 javascript: / data: */
+function escUrl(u){
+  const v = String(u == null ? '' : u).trim();
+  if(/^(https?:\/\/|\/|#|\.{1,2}\/)/i.test(v)) return escAttr(v);
+  return '';
+}
+
+/* 旧稿摘要：FTS snippet() 用 [ ] 标出命中词，正文本身必须转义。
+   先 esc 再替换，避免旧稿正文里的 <img onerror=...> 执行。 */
+function snipHtml(snip){
+  const safe = esc(snip || '');
+  return safe.replace(/\[([^\]]{1,40})\]/g, '<mark>$1</mark>');
+}
+
+/* ═════════ 回收站 ═════════ */
+const KIND_LABEL = { project: '项目', doc: '文稿', version: '版本' };
+
+async function openTrash(){
+  const j = await api('/api/trash');
+  if(!j.ok){ toast('读不到回收站', true); return; }
+  const items = j.items || [];
+  const rows = items.length ? items.map((it, i)=>`
+    <div class="trash-row">
+      <span class="trash-kind">${KIND_LABEL[it.kind] || it.kind}</span>
+      <div class="trash-info">
+        <div class="trash-name">${esc(it.label)}</div>
+        <div class="trash-sub">${esc(it.parent ? '属于 ' + it.parent : '')}
+          ${it.chars ? esc(it.chars + ' 字') : ''}
+          ${esc((it.deleted_at || '').slice(5, 16))} 删除</div>
+      </div>
+      <button class="btn sm" onclick="restoreTrash('${it.kind}',${it.id})">还原</button>
+      <button class="btn sm ghost" style="color:var(--red)"
+        onclick="purgeTrash('${it.kind}',${it.id})">彻底删除</button>
+    </div>`).join('') : '<div class="detail-empty">回收站是空的</div>';
+
+  openModal(`<h3>回收站 · ${items.length} 项</h3>
+    <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:10px">
+      删除的项目、文稿、版本都会先放这里，确认不要了再彻底删除。
+    </div>
+    <div style="max-height:56vh;overflow-y:auto">${rows}</div>
+    <div class="modal-actions">
+      ${items.length ? `<button class="btn" style="color:var(--red)"
+        onclick="emptyTrash()">清空回收站</button>` : ''}
+      <button class="btn pri" onclick="closeModal()">关闭</button>
+    </div>`);
+}
+
+async function restoreTrash(kind, id){
+  const j = await jpost(`/api/trash/${kind}/${id}/restore`, {});
+  if(!j.ok){ toast(j.error || '还原失败', true); return; }
+  toast('已还原');
+  await loadProjects(); loadMeta();
+  if(S.cur) await openProject(S.cur).catch(()=>{});
+  openTrash();
+}
+
+async function purgeTrash(kind, id){
+  if(!confirm('彻底删除？这一步不可恢复。')) return;
+  const j = await api(`/api/trash/${kind}/${id}`, {method:'DELETE'});
+  if(!j.ok){ toast(j.error || '删除失败', true); return; }
+  toast('已彻底删除');
+  openTrash();
+}
+
+async function emptyTrash(){
+  if(!confirm('清空回收站？里面的内容将不可恢复。')) return;
+  const j = await jpost('/api/trash/empty', {});
+  if(!j.ok){ toast('清空失败', true); return; }
+  toast(`已清空 ${j.purged} 项`);
+  openTrash();
+}
 
 /* ═════════ 页面状态记忆 ═════════ */
 /* 刷新要回到原处：记视图、项目、稿件、版本、右栏标签、详情展开状态 */
@@ -1717,13 +1908,29 @@ const MD = (()=>{
       return {type:'hr', text:''};
     if(m = line.match(/^(#{1,6})\s+(.*)$/))
       return {type:'h'+Math.min(m[1].length,4), text:m[2], marker:m[1]+' '};
-    if(m = line.match(/^(\s*)>\s?(.*)$/))
+    // 整行 ***加粗+倾斜*** → 三级标题；整行 **加粗** → 二级标题
+    if(m = line.match(/^\s*\*\*\*(?!\*)(.+?)(?<!\*)\*\*\*\s*$/))
+      return {type:'h_bold_ital', text:m[1], marker:'***'};
+    if(m = line.match(/^\s*\*\*(?!\*)(.+?)(?<!\*)\*\*\s*$/))
+      return {type:'h_bold', text:m[1], marker:'**'};
+    if(m = line.match(/^(\s*)>\s?(.*)$/)){
+      const inner = m[2].trim();
+      // > **文字** → 副标题（Markdown 没有下划线语法）
+      if(/^\*\*(?!\*)(.+?)(?<!\*)\*\*$/.test(inner))
+        return {type:'subtitle', indent:m[1], marker:'> **',
+                text: inner.replace(/^\*\*|\*\*$/g,'')};
       return {type:'quote', indent:m[1], marker:'> ', text:m[2]};
+    }
     // 列表标记后可以没空格（刚敲完 - 还没输入内容时也要认出来）
     if(m = line.match(/^(\s*)([-*+])(?:\s+(.*)|\s*)$/))
       return {type:'ul', indent:m[1], marker:m[2]+' ', text:m[3]||''};
     if(m = line.match(/^(\s*)(\d+)[.)](?:\s+(.*)|\s*)$/))
       return {type:'ol', indent:m[1], marker:m[2]+'. ', num:m[2], text:m[3]||''};
+    // 抬头（主送单位）：顶格、以冒号结尾、不超过 30 字 → 不缩进
+    const t = line.trim();
+    if(t && t.length <= 30 && /[：:]$/.test(t)
+       && !/^[一二三四五六七八九十]+、/.test(t))
+      return {type:'p salutation', text:line};
     return {type:'p', text:line};
   }
 
@@ -1967,14 +2174,83 @@ const MD = (()=>{
       return;
     }
     const p = parseLine(lines[curLine] || '');
-    const map = {h1:'h1',h2:'h2',h3:'h3',ul:'ul',ol:'ol',quote:'quote'};
+    const map = {
+      'title':    p.type === 'h1',
+      'subtitle': p.type === 'subtitle',
+      'h1':       p.type === 'h2',
+      'h2':       p.type === 'h_bold',
+      'h3':       p.type === 'h_bold_ital',
+      'ul':       p.type === 'ul',
+      'ol':       p.type === 'ol',
+      'quote':    p.type === 'quote',
+    };
+
     document.querySelectorAll('.md-btn[data-cmd]').forEach(b=>{
-      b.classList.toggle('on', map[b.dataset.cmd] === p.type);
+      b.classList.toggle('on', !!map[b.dataset.cmd]);
     });
   }
 
   /* ── 编辑命令：直接改 lines 再重绘 ── */
-  function togglePrefix(prefix){
+  /* prefix 后面可再给一个 suffix：用于 > **文字** 这种前后包裹 */
+  function togglePrefixWrap(before, after){
+    pushUndo(true);
+    if(curLine < 0){ curLine = lines.length - 1; curOff = (lines[curLine]||'').length; }
+    const cur = lines[curLine] || '';
+    const body = cur.trim();
+    const pre = before + after;
+    // 已经是这个形式 → 去掉
+    const re = new RegExp('^' + before.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+      + '(.+?)' + after.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '$');
+    if(re.test(body)){
+      const inner = body.match(re)[1];
+      lines[curLine] = inner;
+      curOff = inner.length;
+    } else {
+      lines[curLine] = before + body + after;
+      curOff = before.length + body.length;
+    }
+    paint(); restoreCaret(); updateCount(); updateFmtState(); onEdit();
+  }
+
+  /* 剥掉一行里所有行内格式与行首标记，只留纯文字。
+     原来换格式只是叠加上去，「**粗**」再点二级会变成「****粗****」。 */
+  function stripLineMarks(raw){
+    let t = raw || '';
+    // 行首标记
+    t = t.replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+[.)]\s*)/, '');
+    // 行内成对标记（由外到内多轮，处理嵌套）
+    for (let i = 0; i < 3; i++) {
+      t = t.replace(/\*\*\*([^*\n]+?)\*\*\*/g, '$1')
+           .replace(/\*\*([^*\n]+?)\*\*/g, '$1')
+           .replace(/~~([^~\n]+?)~~/g, '$1')
+           .replace(/`([^`\n]+?)`/g, '$1')
+           .replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1$2');
+    }
+    return t.trim();
+  }
+
+  /* 把整行设成某种层级：先清干净再套标记 */
+  function setLineType(marker, suffix){
+    pushUndo(true);
+    if(curLine < 0){ curLine = lines.length - 1; curOff = (lines[curLine]||'').length; }
+    const cur = lines[curLine] || '';
+    const p = parseLine(cur);
+    const plain = stripLineMarks(p.text !== undefined ? p.text : cur);
+    // 再点同一类型 → 取消，变回正文
+    const already = p.marker && cur.trimStart().startsWith(marker.trim());
+    if(already){
+      lines[curLine] = plain;
+      curOff = plain.length;
+    } else {
+      lines[curLine] = suffix ? (marker + plain + suffix) : (marker + plain);
+      curOff = lines[curLine].length;
+    }
+    paint(); restoreCaret(); updateCount(); updateFmtState(); onEdit();
+  }
+
+  function togglePrefix(prefix, suffix){
+    pushUndo(true);
+    if(suffix) return togglePrefixWrap(prefix, suffix);
     if(curLine < 0){ curLine = lines.length - 1; curOff = (lines[curLine]||'').length; }
     const p = parseLine(lines[curLine] || '');
     const cur = lines[curLine] || '';
@@ -1993,6 +2269,7 @@ const MD = (()=>{
   }
 
   function wrapSel(before, after){
+    pushUndo(true);
     if(curLine < 0){ curLine = lines.length - 1; curOff = (lines[curLine]||'').length; }
     const p = parseLine(lines[curLine] || '');
     const body = p.text !== undefined ? p.text : (lines[curLine]||'');
@@ -2013,12 +2290,79 @@ const MD = (()=>{
     paint(); restoreCaret(); updateCount(); onEdit();
   }
 
+  /* 行内格式：有选区只包裹选中文字，无选区改整行。
+     二级 = 加粗+倾斜（***文字***），三级 = 加粗（**文字**） */
+  function wrapInline(kind){
+    pushUndo(true);
+    const info = selOffsets();
+    const both = kind === 'both';
+    if(!info){
+      // 无选区：整行上标记（二级用 ### + 行内斜体，三级用 ****）
+      if(both) togglePrefix('### ');
+      else togglePrefix('#### ');
+      return;
+    }
+    const {s: a, e: b} = info;
+    const p = parseLine(lines[curLine] || '');
+    const body = p.text !== undefined ? p.text : (lines[curLine] || '');
+    const sel = body.slice(a, b);
+    if(!sel) return;
+    // 选中文字里已有的标记先剥掉，避免叠加成 ****粗****
+    const clean = stripLineMarks(sel);
+    const wrap = both ? '***' : '**';
+    // 已经包着就取消
+    const wrapped = both ? `***${clean}***` : `**${clean}**`;
+    let next;
+    if(body.slice(a - wrap.length, b + wrap.length) === wrapped ||
+       (both && body.slice(a - 3, b + 3) === `***${clean}***`)){
+      // 已经是这个格式 → 去掉
+      const pre = both ? 3 : 2;
+      next = body.slice(0, a - pre) + clean + body.slice(b + pre);
+    } else {
+      next = body.slice(0, a) + wrapped + body.slice(b);
+    }
+    lines[curLine] = (p.marker ? (p.indent||'')+p.marker : '') + next;
+    curOff = a + wrapped.length;
+    paint(); restoreCaret(); updateCount(); onEdit();
+  }
+
+  /* 当前选区在行内的字符偏移（去掉行首标记）。没有选区返回 null。 */
+  function selOffsets(){
+    const sel = window.getSelection();
+    if(!sel.rangeCount || sel.isCollapsed) return null;
+    const r = sel.getRangeAt(0);
+    const box_ = box();
+    if(!box_.contains(r.commonAncestorContainer)) return null;
+    let la = r.startContainer;
+    la = (la.nodeType === 1 ? la : la.parentElement);
+    la = la && la.closest('.md-line');
+    if(!la || +la.dataset.i !== curLine) return null;
+    const p = parseLine(lines[curLine] || '');
+    const mk = p.marker ? (p.indent||'').length + p.marker.length : 0;
+    const pre = document.createRange();
+    pre.selectNodeContents(la);
+    pre.setEnd(r.startContainer, r.startOffset);
+    const cs = pre.toString().length - mk;
+    const ce = cs + r.toString().length;
+    if(ce <= cs) return null;
+    return {s: Math.max(0, cs), e: Math.max(0, ce)};
+  }
+
   function exec(cmd){
     const p = parseLine(lines[curLine] || '');
     switch(cmd){
-      case 'h1': togglePrefix('# '); break;
-      case 'h2': togglePrefix('## '); break;
-      case 'h3': togglePrefix('### '); break;
+      // 有选区时：二三级只作用于选中的字；其余层级作用于整行
+      // 无选区时：整行设成该层级，且先清掉原有格式标记
+      case 'title': setLineType('# '); break;
+      // 副标题 = 引用 + 加粗
+      case 'subtitle': setLineType('> **', '**'); break;
+      case 'h1': setLineType('## '); break;
+      case 'h2':
+        if(selOffsets()) wrapInline('bold'); else setLineType('**', '**');
+        break;
+      case 'h3':
+        if(selOffsets()) wrapInline('both'); else setLineType('***', '***');
+        break;
       case 'ul': togglePrefix('- '); break;
       case 'ol': togglePrefix('1. '); break;
       case 'quote': togglePrefix('> '); break;
@@ -2065,16 +2409,14 @@ const MD = (()=>{
     const info = selInfo();
     const f = $('mdFloat');
     if(!info){ f.classList.remove('on'); return; }
+    // 悬浮条只保留四个层级按钮 + 清除
     f.innerHTML = `
-      <button data-fc="bold" title="加粗"><b>B</b></button>
-      <button data-fc="italic" title="斜体"><i>I</i></button>
-      <button data-fc="strike" title="删除线"><s>S</s></button>
+      <button data-fc="h1" title="一级标题（整行）">一级</button>
+      <button data-fc="h2" title="二级标题（整行加粗）">二级</button>
+      <button data-fc="h3" title="三级标题（整行加粗+倾斜）">三级</button>
       <span class="fb-sep"></span>
-      <button data-fc="h2" title="二级标题">H2</button>
-      <button data-fc="quote" title="引用">❝</button>
-      <span class="fb-sep"></span>
-      <button data-fc="clear" title="清除格式">✕</button>`;
-    const w = 250;
+      <button data-fc="clear" title="清除格式">清除</button>`;
+    const w = 240;
     f.style.left = Math.max(8, Math.min(
       info.rect.left + info.rect.width/2 - w/2, window.innerWidth - w - 8)) + 'px';
     f.style.top = Math.max(8, info.rect.top - 42) + 'px';
@@ -2139,6 +2481,12 @@ const MD = (()=>{
     const el = box();
 
     el.addEventListener('beforeinput', ev=>{
+      // 撤销快照：打字类输入走合并，结构性操作强制单独一步
+      const t = ev.inputType || '';
+      const typingKinds = ['insertText', 'deleteContentBackward',
+                           'deleteContentForward', 'insertCompositionText'];
+      typing = typingKinds.includes(t);
+      pushUndo(!typing);
       if(ev.inputType === 'insertParagraph' || ev.inputType === 'insertLineBreak'){
         // 回车：自己处理换行与列表续行
         ev.preventDefault();
@@ -2164,7 +2512,7 @@ const MD = (()=>{
         paint(); restoreCaret(); updateCount(); updateFmtState(); onEdit();
         return;
       }
-      if(ev.inputType === 'historyUndo'){ /* 交给浏览器 */ }
+
     });
 
     el.addEventListener('input', ev=>{
@@ -2195,6 +2543,16 @@ const MD = (()=>{
     el.addEventListener('compositionend', ()=>{ composing = false; sync(); });
 
     el.addEventListener('keydown', ev=>{
+      // 撤销 / 重做
+      const mod = ev.metaKey || ev.ctrlKey;
+      if(mod && ev.key.toLowerCase() === 'z'){
+        ev.preventDefault();
+        ev.shiftKey ? redo() : undo();
+        return;
+      }
+      if(mod && ev.key.toLowerCase() === 'y'){
+        ev.preventDefault(); redo(); return;
+      }
       if(slashOpen){
         if(ev.key==='ArrowDown'){ ev.preventDefault();
           slashIdx=(slashIdx+1)%slashItems.length; renderSlash(); return; }
@@ -2298,9 +2656,80 @@ const MD = (()=>{
     });
   }
 
+  /* ── 撤销 / 重做 ──
+     记快照而不是记操作：编辑器的改动入口太多（打字、工具栏、斜杠、
+     粘贴、自动续行），逐个写逆操作极易漏。快照法简单可靠。
+     合并策略：连续输入在 600ms 内并成一步，避免每敲一个字算一步。 */
+  const undoStack = [];
+  const redoStack = [];
+  let lastSnapAt = 0;
+  let lastSnapId = 0;
+  let typing = false;
+  const UNDO_MAX = 200;
+  const MERGE_MS = 600;
+
+  function snapId(){
+    return lines.map(l=>l).join('\n');
+  }
+
+  function pushUndo(force){
+    const now = Date.now();
+    const cur = snapId();
+    const top = undoStack[undoStack.length - 1];
+    if(top && top.id === cur) return;
+    // 连续输入合并：不强制就跳过
+    if(!force && typing && now - lastSnapAt < MERGE_MS && top) return;
+    undoStack.push({id: cur, at: now});
+    if(undoStack.length > UNDO_MAX) undoStack.shift();
+    lastSnapAt = now;
+    redoStack.length = 0;
+    updateUndoButtons();
+  }
+
+  function undo(){
+    if(!undoStack.length) return false;
+    const cur = snapId();
+    const prev = undoStack.pop();
+    redoStack.push({id: cur, at: Date.now()});
+    lines = prev.id.split('\n');
+    curLine = Math.min(curLine, lines.length - 1);
+    curOff = Math.min(curOff, (lines[curLine] || '').length);
+    paint(); restoreCaret(); updateCount(); updateFmtState(); onEdit();
+    updateUndoButtons();
+    return true;
+  }
+
+  function redo(){
+    if(!redoStack.length) return false;
+    const cur = snapId();
+    const nxt = redoStack.pop();
+    undoStack.push({id: cur, at: Date.now()});
+    lines = nxt.id.split('\n');
+    curLine = Math.min(curLine, lines.length - 1);
+    curOff = Math.min(curOff, (lines[curLine] || '').length);
+    paint(); restoreCaret(); updateCount(); updateFmtState(); onEdit();
+    updateUndoButtons();
+    return true;
+  }
+
+  function clearUndo(){
+    undoStack.length = 0; redoStack.length = 0;
+    updateUndoButtons();
+  }
+
+  function canUndo(){ return undoStack.length > 0; }
+  function canRedo(){ return redoStack.length > 0; }
+
+  function updateUndoButtons(){
+    const u = $('mdUndo'), r = $('mdRedo');
+    if(u) u.disabled = !undoStack.length;
+    if(r) r.disabled = !redoStack.length;
+  }
+
   /* ── 对外接口 ── */
   function setValue(md){
     lines = (md || '').replace(/\r\n?/g,'\n').split('\n');
+    clearUndo();
     if(!lines.length) lines = [''];
     // 打开稿件时不设当前行：整篇都是渲染态，点进去才露出那一行的源码
     curLine = -1;
@@ -2319,7 +2748,7 @@ const MD = (()=>{
     area().classList.remove('md-legacy');
     paint();
   }
-  function init(){ bind(); paint(); updateCount(); }
+  function init(){ bind(); paint(); updateCount(); updateUndoButtons(); }
   function focus(){ box().focus(); }
 
   /* 接收校验结果并重绘。hits 用「全文绝对位置」传入，这里换算成行内列。 */
@@ -2340,7 +2769,16 @@ const MD = (()=>{
   }
   function getHits(){ return WL_HITS; }
 
+  /* 仅内部/调试用：直接替换行内容且不清撤销栈 */
+  function _setLinesRaw(text){
+    lines = (text || '').replace(/\r\n?/g,'\n').split('\n');
+    curLine = Math.max(0, Math.min(curLine, lines.length - 1));
+    paint(); updateCount();
+  }
+
   return {init, setValue, setLegacy, getValue, plainLen, focus,
+    _setLinesRaw,
+    undo, redo, clearUndo, canUndo, canRedo, pushUndo, updateUndoButtons,
           render: paint, setHits, getHits, _getLines:()=>lines};
 })();
 
@@ -2392,7 +2830,7 @@ function renderProjects(){
       <div style="display:flex;gap:5px;align-items:flex-start">
         <div class="p-name" style="flex:1">${esc(p.name)}</div>
         <span class="p-del" title="删除项目"
-          onclick="event.stopPropagation();delProject(${p.id},'${esc(p.name)}')">×</span>
+          onclick="event.stopPropagation();delProject(${p.id},'${escAttr(p.name)}')">×</span>
       </div>
       <div class="p-meta"><span class="chip" style="font-size:10.5px">${p.doc_date||'—'}</span>${bs.join('')}</div>
     </div>`;
@@ -2418,30 +2856,28 @@ function newProject(){
       <input id="npName" placeholder="如：某某活动组委会工作会议"></div>
     <div class="field"><label>日期</label>
       <input id="npDate" value="${ymd}" placeholder="YYYYMMDD"></div>
-    <div class="field"><label>文种</label>
-      <select id="npType"></select></div>
     <div class="modal-actions">
       <button class="btn" onclick="closeModal()">取消</button>
       <button class="btn pri" onclick="doNewProject()">建项目</button>
     </div>`);
-  $('npType').innerHTML = ((S.meta&&S.meta.types)||[]).map(t=>`<option>${t}</option>`).join('');
   setTimeout(()=>{ const el=$('npName'); el && el.focus(); },60);
 }
 async function doNewProject(){
-  const name=$('npName').value.trim(), doc_date=$('npDate').value.trim(),
-        doc_type=$('npType').value;
+  const name=$('npName').value.trim(), doc_date=$('npDate').value.trim();
   if(!name){ toast('项目名不能为空',true); return; }
   const j = await jpost('/api/projects',{name,doc_date});
   if(!j.ok) return;
-  const j2 = await jpost('/api/docs',{project_id:j.id,title:name,doc_type,is_main:true});
+  const j2 = await jpost('/api/docs',{project_id:j.id,title:name,is_main:true});
   closeModal(); await loadProjects(); loadMeta();
   if(j2.ok) await openProject(j.id);
 }
 
 /* ═════════ 稿件 / 版本 ═════════ */
 async function openDoc(did){
+  // 切稿前把当前稿的草稿落盘，否则切过去就丢了
+  if(S.doc && S.doc.id !== did) flushDraftSync();
   const j = await api('/api/docs/'+did);
-  if(!j.ok) return;
+  if(!j.ok || !j.doc){ if(!j.ok) toast(j.error || '打不开这篇稿', true); return; }
   if(typeof closeDetail === 'function') closeDetail();
   saveUiState({ view: 'writer', projectId: j.doc.project_id, docId: did });
   S.doc=j.doc; S.versions = j.versions || [];
@@ -2459,9 +2895,13 @@ async function loadVersionBody(){
   S.verFmt = j.version.fmt || 'md';
   const baseBody = j.version.body || '';
 
-  // 草稿优先：上次没定版的修改要接着写，不能丢
+  // 草稿优先：上次没定版的修改要接着写，不能丢。
+  // 但只在「看的正是最新一版」时才应用——否则切到历史版本时，
+  // 草稿的 base_ver 恰好等于那一版，守卫成立，就把旧草稿当成那版正文了。
+  const isLatest = !S.versions.length
+    || S.versions[S.versions.length - 1].id === j.version.id;
   let body = baseBody, fromDraft = false;
-  if(S.doc){
+  if(S.doc && isLatest){
     const dr = await api(`/api/docs/${S.doc.id}/draft`);
     if(dr.ok && dr.draft && dr.draft.dirty && dr.draft.body !== baseBody
        && (dr.draft.base_ver == null || dr.draft.base_ver === j.version.n)){
@@ -2489,21 +2929,56 @@ function updateFoot(){
     ? `<span style="color:var(--red)">● ${n} 处口径未定</span>`
     : (S.conflicts.length?'<span style="color:var(--green)">● 口径已清</span>':'');
 }
+/* 保存：把当前编辑写进正在看的这一版，并重算它与上一版的 diff */
 async function saveVersion(){
   if(!S.doc){ toast('先选项目',true); return; }
   const body = MD.getValue();
   const j = await jpost(`/api/docs/${S.doc.id}/versions`,
     {body, source:'manual'});
-  if(!j.ok) return;
-  toast(j.updated?'已更新 v1':`已存为 v${j.n}`+(j.changes?`，${j.changes} 处改动`:''));
+  if(!j.ok){ toast(j.error || '保存失败', true); return; }
+  toast(j.changes ? `已保存 v${j.n}，${j.changes} 处改动`
+                  : `已保存 v${j.n}（无改动）`);
+  await refreshDocAfterSave();
+}
+
+/* 新版：保存当前版本，再把这份内容另存成一个新版本 */
+async function saveAsNewVersion(){
+  if(!S.doc){ toast('先选一篇稿', true); return; }
+  const body = MD.getValue();
+  if(!body.trim()){ toast('正文是空的', true); return; }
+  // 先把当前编辑落到正在看的这一版
+  const save = await jpost(`/api/docs/${S.doc.id}/versions`,
+    { body, source: 'manual' });
+  if(!save.ok){ toast(save.error || '保存失败', true); return; }
+  // 再另存为新版本
+  const j = await jpost(`/api/docs/${S.doc.id}/versions`,
+    { body, source: 'manual', mode: 'new' });
+  if(!j.ok){ toast(j.error || '另存失败', true); return; }
+  toast(`已存为 v${j.n}`);
+  await refreshDocAfterSave();
+}
+
+async function refreshDocAfterSave(){
   const dj = await api('/api/docs/'+S.doc.id);
-  if(dj.ok){ S.versions=dj.versions; S.ver=dj.versions[dj.versions.length-1]; }
-  renderVersions(); updateFoot(); loadMeta(); loadProjects();
+  if(dj.ok){
+    S.versions = dj.versions || [];
+    S.ver = S.versions[S.versions.length - 1] || null;
+    // 同步基准正文，避免草稿守卫把已保存内容当成未定版修改
+    if(S.ver){
+      const vj = await api('/api/versions/' + S.ver.id);
+      if(vj.ok && vj.version){
+        S.baseBody = vj.version.body || '';
+        S.baseVer = vj.version.n;
+        S.draftDirty = false;
+      }
+    }
+  }
+  renderVersions(); renderDocSwitch(); updateFoot(); loadMeta(); loadProjects();
 }
 
 /* ── 删除：项目 / 稿 / 版本 ── */
 async function delProject(pid, name){
-  if(!confirm(`删除项目「${name}」？\n\n项目下的所有稿件、版本、素材、口径记录都会一并删除。\n此操作不可撤销。`)) return;
+  if(!confirm(`删除项目「${name}」？\n\n项目下的所有稿件、版本、素材、口径记录都会一并删除。\n会先放进回收站，可还原。`)) return;
   const j = await api('/api/projects/'+pid,{method:'DELETE'});
   if(j.ok){
     toast('项目已删除');
@@ -2518,18 +2993,53 @@ async function delProject(pid, name){
 }
 
 function renderDocSwitch(){
-  const sel = $('docSwitch'), del = $('delDocBtn');
-  if(!sel) return;
-  if((S.docs||[]).length > 1){
-    sel.style.display='';
-    sel.innerHTML = S.docs.map(d=>
-      `<option value="${d.id}" ${S.doc&&S.doc.id===d.id?'selected':''}>
-        ${esc(d.title)}${d.is_main?'':'（派生）'}</option>`).join('');
-  } else {
-    sel.style.display='none';
+  const box = $('docTabs'), more = $('docMore');
+  if(!box) return;
+  const acts = $('headActions');
+  if(acts) acts.style.display = S.proj ? '' : 'none';
+
+  const docs = S.docs || [];
+  if(!docs.length){
+    // 没有文稿时也给一个「+」入口
+    box.style.display = S.proj ? '' : 'none';
+    box.innerHTML = S.proj
+      ? `<button class="doc-tab add" onclick="newDoc()" title="新建文稿">+</button>` : '';
+    if(more) more.style.display = 'none';
   }
+  else {
+    box.style.display = '';
+    const MAX = 4;                      // 放不下就折叠
+    const over = docs.length > MAX;
+    const shown = over ? docs.slice(0, MAX - 1) : docs;
+    box.innerHTML = shown.map(d=>`
+      <button class="doc-tab ${S.doc&&S.doc.id===d.id?'on':''}"
+        title="${escAttr(d.title)}" onclick="switchDoc(${d.id})">
+        ${esc(d.title)}
+      </button>`).join('') + `
+      <button class="doc-tab add" onclick="newDoc()" title="新建文稿">+</button>`;
+
+    if(more){
+      more.style.display = over ? '' : 'none';
+      if(over) $('docMenu').innerHTML = docs.slice(MAX - 1).map(d=>`
+        <div class="doc-menu-item ${S.doc&&S.doc.id===d.id?'on':''}"
+          onclick="switchDoc(${d.id});closeDocMenu()">${esc(d.title)}</div>`).join('');
+    }
+  }
+  const del = $('delDocBtn');
   if(del) del.style.display = S.doc ? '' : 'none';
 }
+
+function toggleDocMenu(ev){
+  ev && ev.stopPropagation();
+  const m = $('docMenu'); if(!m) return;
+  m.classList.toggle('on');
+}
+function closeDocMenu(){
+  const m = $('docMenu'); if(m) m.classList.remove('on');
+}
+document.addEventListener('click', ev=>{
+  if(!ev.target.closest('#docMore')) closeDocMenu();
+});
 
 async function switchDoc(did){
   await openDoc(+did);
@@ -2540,7 +3050,7 @@ async function delDoc(){
   if(!S.doc) return;
   const t = S.doc.title;
   const n = (S.versions||[]).length;
-  if(!confirm(`删除稿件「${t}」？\n\n含 ${n} 个版本，一并删除，不可撤销。`)) return;
+  if(!confirm(`删除稿件「${t}」？\n\n含 ${n} 个版本，一并移入回收站，可还原。`)) return;
   const j = await api('/api/docs/'+S.doc.id,{method:'DELETE'});
   if(j.ok){
     toast('稿件已删除');
@@ -2727,6 +3237,18 @@ async function showDiff(vid){
 }
 
 /* ═════════ 拖拽上传 ═════════ */
+/* 当前右栏是哪个标签：以 DOM 为准。
+   教训：原先读 S.railTab，它初始是 'mat'，用户没点过标签就一直是 'mat'，
+   结果停在版本页拖文件也进了素材。 */
+function currentRailTab(){
+  const on = document.querySelector('.rail-tab.on');
+  if(on && on.dataset.rail){
+    S.railTab = on.dataset.rail;
+    return on.dataset.rail;
+  }
+  return S.railTab || 'ver';
+}
+
 /* 拖到右侧栏就导入：版本标签页进版本，素材标签页进素材 */
 function bindRailDrop(){
   const rail = $('rail');
@@ -2744,7 +3266,7 @@ function bindRailDrop(){
     if(!isFile(e)) return;
     depth++; e.preventDefault();
     rail.classList.add('dragging');
-    const tab = S.railTab || 'ver';
+    const tab = currentRailTab();
     hint.firstChild.textContent = tab === 'ver'
       ? (S.doc ? `松手导入到《${S.doc.title}》的版本链` : '先选一篇稿')
       : (S.cur ? '松手导入成项目素材' : '先选一个项目');
@@ -2765,7 +3287,7 @@ function bindRailDrop(){
     depth = 0; rail.classList.remove('dragging');
     const files = Array.from(e.dataTransfer.files || []);
     if(!files.length) return;
-    const tab = S.railTab || 'ver';
+    const tab = currentRailTab();
     if(tab === 'ver') await dropToVersions(files);
     else await dropToMaterials(files);
   });
@@ -2906,10 +3428,6 @@ async function doMarkNote(vid){
 }
 
 /* ═════════ 导出 ═════════ */
-function exportMd(){
-  if(!S.ver){ toast('还没有版本',true); return; }
-  window.location = `/api/versions/${S.ver.id}/export/md`;
-}
 function exportTxt(){
   if(!S.ver){ toast('还没有版本',true); return; }
   window.location = `/api/versions/${S.ver.id}/export/txt`;
@@ -2928,12 +3446,6 @@ async function exportDocx(){
   }
   window.location = `/api/versions/${S.ver.id}/export/docx`;
 }
-function exportPack(){
-  if(!S.doc||!S.proj){ toast('先选项目',true); return; }
-  window.location = `/api/projects/${S.proj.id}/materialpack/${S.doc.id}`;
-}
-
-/* ═════════ 项目素材（右栏） ═════════ */
 async function loadMaterials(){
   if(!S.cur) return;
   const j = await api(`/api/projects/${S.cur}/materials`);
@@ -2962,7 +3474,7 @@ function renderMaterials(){
       return `<div class="conflict">
         <div class="conflict-h">⚠ ${esc(c.signature)}</div>
         <div class="conflict-vals">${vals.map(v=>
-          `<span class="conflict-val" onclick="settleConflict(${c.id},'${esc(v)}')">${esc(v)}</span>`
+          `<span class="conflict-val" onclick="settleConflict(${c.id},'${escAttr(v)}')">${esc(v)}</span>`
         ).join('')}</div>
       </div>`;
     }).join('');
@@ -3131,35 +3643,6 @@ async function commitMaterials(){
   loadMaterials(); loadMeta(); loadProjects();
 }
 
-async function settleConflict(cid,value){
-  const j = await jput(`/api/conflicts/${cid}`,{status:'settled',chosen:value});
-  if(j.ok){ toast('口径已定：'+value); loadMaterials(); loadMeta(); loadProjects(); }
-}
-
-function importMaterial(){
-  if(!S.cur){ toast('先选项目',true); return; }
-  openModal(`<h3>导入素材</h3>
-    <div class="field"><label>文件路径（.md/.txt/.docx/.doc/.wps）</label>
-      <input id="imPath" placeholder="/path/to/素材包.md"></div>
-    <div class="field"><label>或直接粘贴</label>
-      <textarea id="imText" rows="6" placeholder="按标题/列表/编号自动切条"></textarea></div>
-    <div class="modal-actions">
-      <button class="btn" onclick="closeModal()">取消</button>
-      <button class="btn pri" onclick="doImportMaterial()">切分导入</button>
-    </div>`);
-}
-async function doImportMaterial(){
-  const path=$('imPath').value.trim(), text=$('imText').value.trim();
-  if(!path&&!text){ toast('填路径或贴文本',true); return; }
-  const payload={project_id:S.cur};
-  if(text) payload.text=text; else payload.path=path;
-  const j = await jpost(`/api/projects/${S.cur}/materials/import`,payload);
-  if(j.ok){
-    closeModal();
-    toast(`切出 ${j.imported} 条`+(j.conflicts?`，${j.conflicts} 处口径待定`:''));
-    loadMaterials(); loadMeta(); loadProjects();
-  }
-}
 function addMaterial(){
   if(!S.cur){ toast('先选项目',true); return; }
   openModal(`<h3>补充一条素材</h3>
@@ -3252,7 +3735,7 @@ function renderTagBar(){
   bar.innerHTML =
     `<span class="tag-chip ${S.activeTag?'':'on'}" onclick="pickTag('')">全部 <span class="n">${total}</span></span>` +
     (S.tags||[]).filter(t=>t.n>0).map(t=>
-      `<span class="tag-chip ${S.activeTag===t.name?'on':''}" onclick="pickTag('${esc(t.name)}')">
+      `<span class="tag-chip ${S.activeTag===t.name?'on':''}" onclick="pickTag('${escAttr(t.name)}')">
         ${t.auto?'<span class="dot"></span>':''}${esc(t.name)} <span class="n">${t.n}</span></span>`
     ).join('');
 }
@@ -3282,7 +3765,7 @@ function renderLibGrid(){
           `<span class="chip ${t.auto?'':'accent'}" style="font-size:10.5px">${esc(t.name)}</span>`
         ).join('')}
       </div>
-      ${s.source_url?`<div class="card-src">◈ ${esc(s.source_site||'网页')} · <a href="${esc(s.source_url)}" target="_blank" style="color:inherit;text-decoration:underline">原文</a></div>`:''}
+      ${s.source_url?`<div class="card-src">◈ ${esc(s.source_site||'网页')} · <a href="${escUrl(s.source_url)}" target="_blank" style="color:inherit;text-decoration:underline">原文</a></div>`:''}
       <div style="display:flex;gap:4px;margin-top:9px;padding-top:9px;border-top:1px solid var(--line-2)">
         <button class="btn sm ghost" onclick="editSnippet(${s.id})">编辑</button>
         <button class="btn sm ghost" onclick="retagSnippet(${s.id})">重打标</button>
@@ -3525,7 +4008,7 @@ function webCard(r, i, badge){
     <div class="web-tags" id="wTags${i}">${webTagsHtml(i)}</div>
     <div style="display:flex;gap:6px">
       <button class="btn sm pri" onclick="saveWeb(${i})">存入素材库</button>
-      <a class="btn sm" href="${esc(r.url||'')}" target="_blank"
+      <a class="btn sm" href="${escUrl(r.url||'')}" target="_blank"
          style="text-decoration:none;display:inline-flex;align-items:center">看原文</a>
     </div>
   </div>`;
@@ -3643,7 +4126,13 @@ function scheduleDraftSave(){
 }
 
 async function doDraftSave(){
-  if(!S.doc || draftSaving) return;
+  if(!S.doc) return;
+  if(draftSaving){
+    // 保存飞行中又来一次：记下来，等这轮存完立刻补一遍。
+    // 原来直接 return，最后一次编辑就这么丢了。
+    draftPending = true;
+    return;
+  }
   if(MD.getValue() === S.baseBody){ setDraftState(''); return; }
   draftSaving = true;
   setDraftState('saving');
@@ -3661,7 +4150,29 @@ async function doDraftSave(){
     setDraftState('fail');
   }finally{
     draftSaving = false;
+    if(draftPending){
+      // 补存一次，把飞行期间的新内容落盘
+      draftPending = false;
+      clearTimeout(draftTimer);
+      draftTimer = setTimeout(doDraftSave, 80);
+    }
   }
+}
+
+/* 关页/切稿前强制落盘一次（同步发送，不等回调） */
+function flushDraftSync(){
+  if(!S.doc || draftSaving) return;
+  const body = MD.getValue();
+  if(body === S.baseBody) return;
+  try{
+    const blob = new Blob([JSON.stringify({body, base_ver: S.baseVer})],
+                          {type:'application/json'});
+    // keepalive 让请求在页面卸载后仍能发出
+    fetch(`/api/docs/${S.doc.id}/draft`, {
+      method:'POST', body: blob, keepalive: true,
+      headers:{'Content-Type':'application/json'},
+    });
+  }catch(e){ /* 落不了盘也没别的办法 */ }
 }
 
 function setDraftState(st){
@@ -3766,7 +4277,7 @@ function renderWordlib(){
       <div class="cat-head">
         <span class="cat-name">${esc(c)}</span>
         <span class="chip">${ws.length} 词${nNeg?` · 正 ${nPos} 负 ${nNeg}`:''}</span>
-        <button class="cat-op" onclick="catEdit('word','${esc(c)}')"
+        <button class="cat-op" onclick="catEdit('word','${escAttr(c)}')"
           title="编辑「${esc(c)}」的名称、排序或合并">✎ 编辑</button>
       </div>
       <div class="cat-words">`;
@@ -3779,17 +4290,17 @@ function renderWordlib(){
                ${w.enabled?'':'opacity:.45;text-decoration:line-through'}"
         draggable="true" data-scope="word" data-id="${w.id}"
         data-cat="${esc(c)}"
-        onclick="tagPickCat(event,'word',${w.id},'${esc(w.text)}','${esc(c)}')"
+        onclick="tagPickCat(event,'word',${w.id},'${escAttr(w.text)}','${escAttr(c)}')"
         ondragstart="tagDragStart(event,this)" ondragend="tagDragEnd(event,this)"
         title="${esc(tip)}｜点一下改分类，或拖到别的分类">
         ${esc(w.text)}${w.hit_count?`<span class="n">${w.hit_count}</span>`:''}
         <span class="x" draggable="false" onclick="toggleWord(${w.id},${w.enabled?0:1})"
           title="${w.enabled?'停用':'启用'}">${w.enabled?'⊙':'○'}</span>
         <span class="x" draggable="false" onclick="editWord(${w.id})" title="编辑">✎</span>
-        <span class="x" draggable="false" onclick="delWord(${w.id},'${esc(w.text)}')" title="删除">×</span>
+        <span class="x" draggable="false" onclick="delWord(${w.id},'${escAttr(w.text)}')" title="删除">×</span>
       </span>`;
     }).join('');
-    h += `<button class="tag-add-word" onclick="addWord('${esc(c)}')"
+    h += `<button class="tag-add-word" onclick="addWord('${escAttr(c)}')"
         title="在「${esc(c)}」里新增词">＋</button>
       </div></div>`;
   });
@@ -3957,7 +4468,7 @@ function renderLexicon(){
       <div class="cat-head">
         <span class="cat-name">${esc(c)}</span>
         <span class="chip">${list.length} 词 · 启用 ${en}</span>
-        ${isUnc ? '' : `<button class="cat-op" onclick="catEdit('lex','${esc(c)}')"
+        ${isUnc ? '' : `<button class="cat-op" onclick="catEdit('lex','${escAttr(c)}')"
           title="编辑「${esc(c)}」的名称、排序或合并">✎ 编辑</button>`}
       </div>
       ${isUnc && list.length ? `<div class="cat-hint">
@@ -3969,7 +4480,7 @@ function renderLexicon(){
             style="${w.enabled?'':'opacity:.45;text-decoration:line-through'}"
             draggable="true" data-scope="lex" data-id="${w.id}"
             data-cat="${esc(c)}"
-            onclick="tagPickCat(event,'lex',${w.id},'${esc(w.word)}','${esc(c)}')"
+            onclick="tagPickCat(event,'lex',${w.id},'${escAttr(w.word)}','${escAttr(c)}')"
             ondragstart="tagDragStart(event,this)" ondragend="tagDragEnd(event,this)"
             title="命中 ${w.hit_count} 次 · 点一下改分类，或拖到别的分类">
             ${esc(w.word)}
@@ -3977,10 +4488,10 @@ function renderLexicon(){
             ${hot?'<span class="dot" style="background:var(--amber)"></span>':''}
             <span class="x" draggable="false" onclick="toggleLex(${w.id},${w.enabled?0:1})"
               title="${w.enabled?'停用':'启用'}">${w.enabled?'⊙':'○'}</span>
-            <span class="x" draggable="false" onclick="delLex(${w.id},'${esc(w.word)}')" title="删除">×</span>
+            <span class="x" draggable="false" onclick="delLex(${w.id},'${escAttr(w.word)}')" title="删除">×</span>
           </span>`;
         }).join('')}
-        <button class="tag-add-word" onclick="addLexWords('${esc(c)}')"
+        <button class="tag-add-word" onclick="addLexWords('${escAttr(c)}')"
           title="在「${esc(c)}」里新增词">＋</button>
       </div></div>`;
   });
@@ -4052,7 +4563,7 @@ function tagPickCat(ev, scope, id, word, from){
       也可以把这个标签直接拖到别的分类块上。</div>
     <div class="modal-actions">
       <button class="btn" onclick="closeModal()">取消</button>
-      <button class="btn pri" onclick="doMoveTag('${scope}',${id},'${esc(from)}')">移动</button>
+      <button class="btn pri" onclick="doMoveTag('${scope}',${id},'${escAttr(from)}')">移动</button>
     </div>`);
 }
 
@@ -4474,7 +4985,8 @@ async function aiSend(){
           renderAi();
           break;
         case 'tool_end': {
-          const st = [...bot.steps].reverse().find(x=>x.tool===ev.name && x.running);
+          const st = [...bot.steps].reverse().find(
+            x => x.tool === ev.name && x.running);
           if(st){ st.running = false; st.ok = ev.ok; st.summary = ev.summary; }
           renderAi();
           break;
@@ -4483,8 +4995,22 @@ async function aiSend(){
           bot.content += ev.text;
           renderAi();
           break;
+        case 'continue':
+          // 一批工具轮数用完了，服务端自动续跑，给用户一个可见提示
+          if(!bot.content && !bot.steps.some(s=>s.running)) renderAi();
+          bot.steps.push({tool: '_cont',
+            label: `已用 ${ev.used} 轮工具，继续跑（上限 ${ev.next}）`,
+            running: true, note: true});
+          renderAi();
+          break;
+        case 'round':
+          // 把「继续跑」那条提示收掉
+          bot.steps = bot.steps.filter(x=>x.tool !== '_cont');
+          renderAi();
+          break;
         case 'done':
           bot.usage = ev.usage;
+          bot.usedRounds = ev.rounds_used || 0;
           bot.pending = false;
           renderAi();
           break;
@@ -4596,9 +5122,9 @@ function renderSettings(){
           还能让 AI 代查代写。数据全部留在本机，不联网也能写。
         </div>
         <div class="about-links">
-          <a href="${esc(ab.repo||'')}" target="_blank">GitHub 仓库</a>
-          <a href="${esc(ab.repo||'')}/issues" target="_blank">反馈问题</a>
-          <a href="${esc(ab.repo||'')}/blob/main/README.md" target="_blank">使用说明</a>
+          <a href="${escUrl(ab.repo||'')}" target="_blank">GitHub 仓库</a>
+          <a href="${escUrl((ab.repo||'')+'/issues')}" target="_blank">反馈问题</a>
+          <a href="${escUrl((ab.repo||'')+'/blob/main/README.md')}" target="_blank">使用说明</a>
         </div>
       </div>
     </div>
@@ -4648,6 +5174,15 @@ function renderSettings(){
           <input id="stTemp" type="number" step="0.1" min="0" max="2"
             value="${a.temperature!=null?a.temperature:0.7}">
           <div class="set-hint">越低越稳，公文一般 0.3–0.8。</div></div></div>
+        <div class="set-row"><label>工具轮数</label><div class="ctl">
+          <select id="stRounds">
+            ${[['8','8 轮（省 token）'],['12','12 轮（默认）'],
+               ['20','20 轮'],['30','30 轮']].map(([v,t])=>
+              `<option value="${v}" ${String(a.max_rounds||12)===v?'selected':''}>${t}</option>`
+            ).join('')}
+          </select>
+          <div class="set-hint">一次提问里最多连续调用几轮工具。用完会自动续一批，
+            总共到 60 轮才强制停，防止死循环。</div></div></div>
         <div style="font-size:10.5px;color:var(--ink-3);word-break:break-all;margin:-2px 0 8px">
           接口：<code id="stEndpointText">${esc(a.endpoint||'')}</code>
         </div>
@@ -4700,11 +5235,22 @@ function renderSettings(){
 let DX = { fmt: null, defaults: null, fonts: [] };
 
 const DX_ROWS = [
-  { key: "title",  label: "大标题",  f: "font_title", s: "size_title", l: "line_title" },
-  { key: "h1",     label: "一级标题", f: "font_h1",   s: "size_h1",   l: "line_h1" },
-  { key: "h2",     label: "二级标题", f: "font_h2",   s: "size_h2",   l: "line_h2" },
-  { key: "h3",     label: "三级标题", f: "font_h3",   s: "size_h3",   l: "line_h3" },
-  { key: "body",   label: "正文",    f: "font_body", s: "size_body", l: "line_body" },
+  { key: "title",    label: "主标题", f: "font_title",    s: "size_title",
+    l: "line_title",    b: "bold_title",    a: "align_title" },
+  { key: "subtitle", label: "副标题", f: "font_subtitle", s: "size_subtitle",
+    l: "line_subtitle", b: "bold_subtitle", a: "align_subtitle" },
+  { key: "h1",       label: "一级标题", f: "font_h1", s: "size_h1",
+    l: "line_h1", b: "bold_h1", a: "align_h1" },
+  { key: "h2",       label: "二级标题", f: "font_h2", s: "size_h2",
+    l: "line_h2", b: "bold_h2", a: "align_h2" },
+  { key: "h3",       label: "三级标题", f: "font_h3", s: "size_h3",
+    l: "line_h3", b: "bold_h3", a: "align_h3" },
+  { key: "body",     label: "正文", f: "font_body", s: "size_body",
+    l: "line_body", b: null, a: "align_body" },
+];
+
+const ALIGN_OPTS = [
+  ["left", "左"], ["center", "居中"], ["justify", "两端"], ["right", "右"],
 ];
 
 async function loadDocxFormat(){
@@ -4718,7 +5264,7 @@ function paintDocxBrief(){
   const el = $('dxBrief');
   if(!el || !DX.fmt) return;
   const f = DX.fmt;
-  el.textContent = `（现在是 ${f.font_body} ${f.size_body}pt / 行距 ${f.line_body}pt）`;
+  el.textContent = `（现在是 ${f.font_body} ${f.size_body}pt / 行距 ${f.line_body}pt / 缩进 ${f.indent_chars} 字符）`;
 }
 
 function fontOptions(cur){
@@ -4732,17 +5278,28 @@ function openDocxFormat(){
   const f = DX.fmt;
   const rows = DX_ROWS.map(r=>`
     <tr>
-      <td style="font-size:12px;color:var(--ink-2);padding:6px 8px 6px 0;white-space:nowrap">${r.label}</td>
-      <td style="padding:6px 6px 6px 0">
+      <td class="dx-td" style="white-space:nowrap">${r.label}</td>
+      <td class="dx-td">
         <select id="dx_${r.f}" style="width:100%">${fontOptions(f[r.f])}</select>
       </td>
-      <td style="padding:6px 6px 6px 0;width:76px">
+      <td class="dx-td" style="width:60px">
         <input id="dx_${r.s}" type="number" min="6" max="96" step="0.5"
           value="${f[r.s]}" style="width:100%">
       </td>
-      <td style="padding:6px 0;width:76px">
+      <td class="dx-td" style="width:60px">
         <input id="dx_${r.l}" type="number" min="6" max="120" step="0.5"
           value="${f[r.l]}" style="width:100%">
+      </td>
+      <td class="dx-td" style="width:44px;text-align:center">
+        ${r.b ? `<input id="dx_${r.b}" type="checkbox"
+          ${f[r.b] ? 'checked' : ''} style="width:auto;margin:0">` : '—'}
+      </td>
+      <td class="dx-td" style="width:72px">
+        <select id="dx_${r.a}" style="width:100%">
+          ${ALIGN_OPTS.map(([v,t])=>
+            `<option value="${v}" ${f[r.a]===v?'selected':''}>${t}</option>`
+          ).join('')}
+        </select>
       </td>
     </tr>`).join('');
 
@@ -4751,10 +5308,12 @@ function openDocxFormat(){
       <div class="dx-sec-h">字体与行距</div>
       <table style="width:100%;border-collapse:collapse">
         <thead><tr>
-          <th style="text-align:left;font-size:11px;color:var(--ink-3);font-weight:500;padding-bottom:4px">层级</th>
-          <th style="text-align:left;font-size:11px;color:var(--ink-3);font-weight:500">字体</th>
-          <th style="text-align:left;font-size:11px;color:var(--ink-3);font-weight:500">字号pt</th>
-          <th style="text-align:left;font-size:11px;color:var(--ink-3);font-weight:500">行距pt</th>
+          <th class="dx-th">层级</th>
+          <th class="dx-th">字体</th>
+          <th class="dx-th">字号</th>
+          <th class="dx-th">行距</th>
+          <th class="dx-th">加粗</th>
+          <th class="dx-th">对齐</th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
@@ -4762,20 +5321,24 @@ function openDocxFormat(){
       <div class="dx-sec-h" style="margin-top:16px">数字与字母字体</div>
       <select id="dx_font_num" style="width:100%">${fontOptions(f.font_num)}</select>
 
-      <div class="dx-sec-h" style="margin-top:16px">页边距（磅，1 厘米 ≈ 28.35 磅）</div>
+      <div class="dx-sec-h" style="margin-top:16px">页边距（毫米）</div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
-        ${[['margin_top','上'],['margin_bottom','下'],['margin_left','左'],['margin_right','右']]
+        ${[['margin_top_mm','上'],['margin_bottom_mm','下'],
+           ['margin_left_mm','左'],['margin_right_mm','右']]
           .map(([k,t])=>`<div>
             <div style="font-size:10.5px;color:var(--ink-3);margin-bottom:3px">${t}</div>
-            <input id="dx_${k}" type="number" min="0" max="300" step="1"
+            <input id="dx_${k}" type="number" min="0" max="100" step="0.5"
               value="${f[k]}" style="width:100%"></div>`).join('')}
       </div>
+      <div style="font-size:10.5px;color:var(--ink-3);margin-top:5px">
+        公文常用：上 37、下 35、左 28、右 26 毫米</div>
 
       <div class="dx-sec-h" style="margin-top:16px">首行缩进</div>
       <div style="display:flex;gap:8px;align-items:center">
-        <input id="dx_indent" type="number" min="0" max="200" step="2"
-          value="${f.indent}" style="width:96px">
-        <span style="font-size:11px;color:var(--ink-3)">磅（三号字两个字符 = 32 磅）</span>
+        <input id="dx_indent_chars" type="number" min="0" max="10" step="0.5"
+          value="${f.indent_chars}" style="width:96px">
+        <span style="font-size:11px;color:var(--ink-3)">字符（公文一般 2 个字符；
+          抬头/主送单位自动顶格）</span>
       </div>
 
       <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin-top:16px">
@@ -4796,9 +5359,12 @@ function readDocxForm(){
     out[r.f] = ($('dx_'+r.f)||{}).value;
     out[r.s] = ($('dx_'+r.s)||{}).value;
     out[r.l] = ($('dx_'+r.l)||{}).value;
+    if(r.b){ const el = $('dx_'+r.b); out[r.b] = !!(el && el.checked); }
+    if(r.a){ const el = $('dx_'+r.a); if(el) out[r.a] = el.value; }
   });
   out.font_num = ($('dx_font_num')||{}).value;
-  ['margin_top','margin_bottom','margin_left','margin_right','indent'].forEach(k=>{
+  ['margin_top_mm','margin_bottom_mm','margin_left_mm','margin_right_mm',
+   'indent_chars'].forEach(k=>{
     const el = $('dx_'+k); if(el) out[k] = el.value;
   });
   const pn = $('dx_page_number');
@@ -4863,11 +5429,11 @@ function renderSkills(){
     <div class="sk-row">
       <input type="checkbox" class="sk-check" ${it.enabled?'checked':''}
         onchange="toggleSkill('${esc(it.file)}', this.checked)">
-      <span class="sk-name" onclick="readSkill('${esc(it.file)}')"
+      <span class="sk-name" onclick="readSkill('${escAttr(it.file)}')"
         title="点开看内容">${esc(it.title)}</span>
       <span class="sk-size">${it.chars} 字</span>
       ${it.scope==='user'
-        ? `<button class="sk-del" title="删除" onclick="delSkill('${esc(it.file)}')">×</button>`
+        ? `<button class="sk-del" title="删除" onclick="delSkill('${escAttr(it.file)}')">×</button>`
         : ''}
     </div>`;
 
@@ -4966,7 +5532,7 @@ async function openSkills(){
   const items = j.items || [];
   if(!items.length){ box.innerHTML = `<div class="ai-hist-empty">没读到技法库</div>`; return; }
   box.innerHTML = items.map(it=>`
-    <div class="ai-hist-item" onclick="readSkill('${esc(it.file)}')">
+    <div class="ai-hist-item" onclick="readSkill('${escAttr(it.file)}')">
       <span class="t" style="${it.enabled?'':'opacity:.45'}">${esc(it.title)}</span>
       ${it.scope==='user'?'<span class="d" style="color:var(--accent)">自建</span>':''}
       <span class="d">${it.chars} 字</span>
@@ -5048,6 +5614,7 @@ async function saveAi(){
     provider: pid,
     thinking: $('stThink').value,
     temperature: parseFloat($('stTemp').value) || 0,
+    max_rounds: parseInt($('stRounds').value, 10) || 12,
   };
   if(pid === 'custom'){
     const url = ($('stCustomUrl').value||'').trim();
@@ -5123,8 +5690,8 @@ async function catEdit(scope, name){
       ${isUnc?'<div style="font-size:11px;color:var(--ink-3);margin-top:4px">「未分类」是系统分类，不能改名或删除。</div>':''}</div>
     <div class="field"><label>排序</label>
       <div style="display:flex;gap:6px;align-items:center">
-        <button class="btn sm" onclick="catMove('${scope}','${esc(name)}',-1)">↑ 上移</button>
-        <button class="btn sm" onclick="catMove('${scope}','${esc(name)}',1)">↓ 下移</button>
+        <button class="btn sm" onclick="catMove('${scope}','${escAttr(name)}',-1)">↑ 上移</button>
+        <button class="btn sm" onclick="catMove('${scope}','${escAttr(name)}',1)">↓ 下移</button>
         <span style="font-size:12px;color:var(--ink-3)">
           第 ${idx+1} / ${order.length} 位</span>
       </div></div>
@@ -5133,16 +5700,16 @@ async function catEdit(scope, name){
         <select id="catMergeTo" style="flex:1">
           ${others.map(c=>`<option>${esc(c)}</option>`).join('')}
         </select>
-        <button class="btn sm" onclick="doCatMerge('${scope}','${esc(name)}')">合并</button>
+        <button class="btn sm" onclick="doCatMerge('${scope}','${escAttr(name)}')">合并</button>
       </div>
       <div style="font-size:11px;color:var(--ink-3);margin-top:5px">
         「${esc(name)}」里的词会全部搬过去，重复的自动去重，然后这个分类消失。</div>
     </div>` : ''}
     <div class="modal-actions">
       ${isUnc ? '' : `<button class="btn" style="color:var(--red);
-        border-color:var(--accent-line)" onclick="doCatDel('${scope}','${esc(name)}')">删除分类</button>`}
+        border-color:var(--accent-line)" onclick="doCatDel('${scope}','${escAttr(name)}')">删除分类</button>`}
       <button class="btn" onclick="closeModal()">取消</button>
-      ${isUnc ? '' : `<button class="btn pri" onclick="doCatSave('${scope}','${esc(name)}')">保存</button>`}
+      ${isUnc ? '' : `<button class="btn pri" onclick="doCatSave('${scope}','${escAttr(name)}')">保存</button>`}
     </div>`);
 }
 
@@ -5290,13 +5857,17 @@ function openFolderImport(){
       选一个文件夹，里面的文档会建成一个项目。原文件不动，只复制正文进来。
     </div>
     <div class="field"><label>文件夹路径</label>
-      <div style="display:flex;gap:6px">
-        <input id="fiPath" placeholder="/path/to/某个项目文件夹"
-          onkeydown="if(event.key==='Enter')scanFolder()">
-        <button class="btn sm" onclick="pickFolder()">选择…</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <input id="fiPath" placeholder="选文件夹后自动填入，也可手动粘路径"
+          onkeydown="if(event.key==='Enter')scanFolder()" style="flex:1;min-width:180px">
+        <button class="btn sm pri" onclick="pickFolderNative()">浏览…</button>
+        <button class="btn sm ghost" onclick="pickFolder()" title="调用系统对话框，部分系统没装 zenity 会失败">系统框</button>
       </div>
+      <input type="file" id="fiDirPicker" webkitdirectory directory multiple
+             style="display:none" onchange="onDirPicked(this)">
       <div style="font-size:11px;color:var(--ink-3);margin-top:5px">
-        支持 docx / doc / wps / txt / md / rtf，子文件夹一并扫描。</div>
+        支持 docx / doc / wps / txt / md / rtf，子文件夹一并扫描。
+        「浏览…」选完会自动找它所在的完整路径。</div>
     </div>
     <div id="fiBody"></div>
     <div class="modal-actions">
@@ -5304,6 +5875,39 @@ function openFolderImport(){
       <button class="btn pri" id="fiGo" onclick="doImportFolder()" disabled>导入</button>
     </div>`);
   setTimeout(()=>{ const el=$('fiPath'); el && el.focus(); }, 60);
+}
+
+/* 浏览器原生目录选择：跨平台通用，不依赖 zenity/osascript。
+   限制是浏览器只给相对路径，拿不到绝对路径。所以按「目录名」去
+   旧稿根目录、用户主目录下找匹配的绝对路径，找到就用，找不到让用户手填。 */
+function pickFolderNative(){
+  const el = $('fiDirPicker');
+  if(!el){ toast('浏览器不支持目录选择', true); return; }
+  el.value = '';
+  el.click();
+}
+
+async function onDirPicked(input){
+  const files = Array.from(input.files || []);
+  if(!files.length){ return; }
+  // 取相对路径的第一段作为文件夹名
+  const rel = files[0].webkitRelativePath || '';
+  const segs = rel.split('/').filter(Boolean);
+  const dirName = segs.length ? segs[0] : '';
+  if(!dirName){ toast('没读到文件夹名', true); return; }
+
+  toast(`正在定位「${dirName}」…`);
+  const j = await jpost('/api/legacy/find-folder', {name: dirName,
+    sample: segs.slice(1, 4).join('/')});
+  if(j.ok && j.path){
+    $('fiPath').value = j.path;
+    await scanFolder();
+    return;
+  }
+  // 定位不到：把名字填进去，让用户补全路径
+  $('fiPath').value = j.guess || dirName;
+  $('fiPath').focus();
+  toast('定位不到完整路径，请补全文件夹路径', true);
 }
 
 async function pickFolder(){
@@ -5425,14 +6029,14 @@ async function legacySearch(){
   const g=$('legacyGrid'); if(!j.ok) return;
   if(!(j.results||[]).length){ g.innerHTML=`<div class="empty"><b>没找到</b></div>`; return; }
   g.innerHTML = (j.results||[]).map(r=>`
-    <div class="card" style="cursor:pointer" onclick="previewLegacy('${esc(r.abs_path)}')">
+    <div class="card" style="cursor:pointer" onclick="previewLegacy('${escAttr(r.abs_path)}')">
       <div class="card-h"><div class="card-title">${esc(r.filename)}</div></div>
       <div class="card-foot">
         <span class="chip blue">${esc(r.kind)}</span>
         ${r.version_hint?`<span class="chip">v${r.version_hint}</span>`:''}
         <span class="chip" style="font-size:10.5px">${esc((r.project_dir||'').split('/').pop()||'')}</span>
       </div>
-      <div style="font-size:11.5px;color:var(--ink-3);margin-top:8px;line-height:1.6">${r.snip||''}</div>
+      <div class="legacy-snip">${snipHtml(r.snip)}</div>
     </div>`).join('');
 }
 /* 旧稿空白页的导入指引（未建过索引时显示） */
@@ -5549,7 +6153,7 @@ async function loadLegacyProjects(){
   g.innerHTML=`<div style="font-size:12px;color:var(--ink-3);grid-column:1/-1;margin-bottom:6px">
     共 ${j.total} 个项目目录（按日期倒序，显示前 80）</div>` +
     (j.projects||[]).slice(0,80).map(p=>`
-      <div class="card" style="cursor:pointer" onclick="previewLegacyProject('${esc(p.dir)}')">
+      <div class="card" style="cursor:pointer" onclick="previewLegacyProject('${escAttr(p.dir)}')">
         <div class="card-h"><div class="card-title">${esc(p.name)}</div>
           <span class="chip">${p.count} 文件</span></div>
         <div class="card-foot"><span class="chip" style="font-size:10.5px">${p.doc_date}</span></div>
@@ -5619,7 +6223,7 @@ function renderAdopt(){
             onclick="adoptMove(${i},1)" title="下移">▼</button>
         </div>`:''}
       <button class="btn sm ghost" style="flex-shrink:0"
-        onclick="previewLegacy('${esc(f.abs_path)}')" title="看内容">👁</button>
+        onclick="previewLegacy('${escAttr(f.abs_path)}')" title="看内容">👁</button>
     </div>`;
   }).join('');
 

@@ -226,9 +226,57 @@ def diff_versions(old_text, new_text):
                     "old_line": None, "new_line": new_sents[k][1],
                 })
 
+    # ── 全局调序认领 ──
+    # 原来只在 replace 分支里检测调序。首尾对调会被 SequenceMatcher
+    # 判成一个 insert + 一个 delete，压根进不了 replace，于是「调序」
+    # 计数几乎永远是 0。这里在所有 opcode 处理完之后，把新增/删除
+    # 里内容几乎相同的句子两两认领成调序。
+    changes = _reclaim_moves(changes)
+
     for i, ch in enumerate(changes):
         ch["seq"] = i
     return changes
+
+
+def _reclaim_moves(changes, gate=0.90):
+    """把「删了 A + 新增 A」这种配对还原成调序。"""
+    adds = [c for c in changes if c["kind"] == KIND_ADD and c["new_text"]]
+    dels = [c for c in changes if c["kind"] == KIND_DEL and c["old_text"]]
+    if not adds or not dels:
+        return changes
+
+    used_add, used_del = set(), set()
+    for di, dl in enumerate(dels):
+        best, best_j = 0.0, None
+        for ai, ad in enumerate(adds):
+            if ai in used_add:
+                continue
+            r = difflib.SequenceMatcher(
+                None, dl["old_text"], ad["new_text"], autojunk=False).ratio()
+            if r > best:
+                best, best_j = r, ai
+        if best_j is not None and best >= gate:
+            used_del.add(di)
+            used_add.add(best_j)
+            ad = adds[best_j]
+            dl["kind"] = KIND_MOVE
+            dl["new_text"] = ad["new_text"]
+            dl["similarity"] = round(best, 4)
+            dl["new_line"] = ad["new_line"]
+            dl["summary"] = f"位置调整：{_brief(dl['old_text'], 24)}"
+            dl["_absorbed"] = best_j
+
+    # 被认领的新增项要摘掉
+    absorbed = {d["_absorbed"] for d in dels if "_absorbed" in d}
+    out = []
+    for c in changes:
+        if c["kind"] == KIND_ADD:
+            ai = adds.index(c) if c in adds else -1
+            if ai in absorbed:
+                continue
+        c.pop("_absorbed", None)
+        out.append(c)
+    return out
 
 
 def summarize(changes):

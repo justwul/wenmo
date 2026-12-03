@@ -302,6 +302,10 @@ def get_conn():
 # 代码却按新列查询，会报 no such column（2026-12-01 踩到）。
 MIGRATIONS = [
     ("version", "fmt", "TEXT NOT NULL DEFAULT 'md'"),
+    # 回收站：软删除时间戳，NULL 表示未删除
+    ("project", "deleted_at", "TEXT"),
+    ("doc", "deleted_at", "TEXT"),
+    ("version", "deleted_at", "TEXT"),
     ("lexicon", "hit_count", "INTEGER NOT NULL DEFAULT 0"),
     ("lexicon", "builtin", "INTEGER NOT NULL DEFAULT 0"),
     ("lexicon", "note", "TEXT"),

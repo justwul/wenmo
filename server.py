@@ -18,6 +18,7 @@ from flask import (Flask, Response, jsonify, request, send_file,
                     send_from_directory)
 
 import agent
+import backup
 import catman
 import db
 import differ
@@ -38,6 +39,8 @@ WEB = os.path.join(BASE, "web")
 app = Flask(__name__, static_folder=None)
 app.config['MAX_CONTENT_LENGTH'] = 60 * 1024 * 1024  # 上传上限 60MB
 
+# 文种不再让用户在新建项目/文稿时选（实际用起来多余），
+# 但技法库的按文种映射还需要这套名字，保留在服务端。
 DOC_TYPES = [
     "报告", "汇报稿", "讲话稿", "主持词", "主持讲话", "发言", "致辞",
     "总结", "请示", "复函", "函", "材料", "参阅材料", "讲话要点",
@@ -98,7 +101,8 @@ def rebuild_doc_changes(conn, doc_id):
     返回重算的版本数。
     """
     vrows = conn.execute(
-        "SELECT id, n, body FROM version WHERE doc_id=? ORDER BY n", (doc_id,)
+        "SELECT id, n, body FROM version WHERE doc_id=? AND deleted_at IS NULL "
+        "ORDER BY n", (doc_id,)
     ).fetchall()
     if not vrows:
         return 0
@@ -361,9 +365,9 @@ def static_files(fn):
 @app.route("/api/meta")
 def api_meta():
     conn = db.get_conn()
-    n_proj = conn.execute("SELECT COUNT(*) c FROM project").fetchone()["c"]
-    n_doc = conn.execute("SELECT COUNT(*) c FROM doc").fetchone()["c"]
-    n_ver = conn.execute("SELECT COUNT(*) c FROM version").fetchone()["c"]
+    n_proj = conn.execute("SELECT COUNT(*) c FROM project WHERE deleted_at IS NULL").fetchone()["c"]
+    n_doc = conn.execute("SELECT COUNT(*) c FROM doc WHERE deleted_at IS NULL").fetchone()["c"]
+    n_ver = conn.execute("SELECT COUNT(*) c FROM version WHERE deleted_at IS NULL").fetchone()["c"]
     n_legacy = conn.execute(
         "SELECT COUNT(*) c FROM legacy_file WHERE text_ok=1"
     ).fetchone()["c"]
@@ -373,7 +377,7 @@ def api_meta():
     n_snip = conn.execute("SELECT COUNT(*) c FROM snippet").fetchone()["c"]
     n_tag = conn.execute("SELECT COUNT(*) c FROM tag").fetchone()["c"]
     return ok(paths=paths.describe(), org=(paths.setting("org_name") or ""),
-              types=DOC_TYPES, stats={
+              stats={
         "projects": n_proj, "docs": n_doc, "versions": n_ver,
         "legacy": n_legacy, "conflicts": n_conf,
         "snippets": n_snip, "tags": n_tag,
@@ -386,11 +390,13 @@ def api_projects():
     conn = db.get_conn()
     rows = conn.execute("""
         SELECT p.*,
-               (SELECT COUNT(*) FROM doc d WHERE d.project_id=p.id) AS doc_count,
+               (SELECT COUNT(*) FROM doc d WHERE d.project_id=p.id
+                  AND d.deleted_at IS NULL) AS doc_count,
                (SELECT COUNT(*) FROM material m WHERE m.project_id=p.id) AS mat_count,
                (SELECT COUNT(*) FROM conflict c
                  WHERE c.project_id=p.id AND c.status='open') AS conflict_count
-        FROM project p ORDER BY p.doc_date DESC, p.id DESC
+        FROM project p WHERE p.deleted_at IS NULL
+        ORDER BY p.doc_date DESC, p.id DESC
     """).fetchall()
     return ok(projects=[dict(r) for r in rows])
 
@@ -419,9 +425,12 @@ def api_project(pid):
         return err("项目不存在", 404)
     docs = conn.execute(
         """SELECT d.*,
-                  (SELECT COUNT(*) FROM version v WHERE v.doc_id=d.id) AS ver_count,
-                  (SELECT MAX(n) FROM version v WHERE v.doc_id=d.id) AS last_n
-           FROM doc d WHERE d.project_id=? ORDER BY d.is_main DESC, d.id""",
+                  (SELECT COUNT(*) FROM version v WHERE v.doc_id=d.id
+                     AND v.deleted_at IS NULL) AS ver_count,
+                  (SELECT MAX(n) FROM version v WHERE v.doc_id=d.id
+                     AND v.deleted_at IS NULL) AS last_n
+           FROM doc d WHERE d.project_id=? AND d.deleted_at IS NULL
+           ORDER BY d.is_main DESC, d.id""",
         (pid,),
     ).fetchall()
     return ok(project=dict(p), docs=[dict(r) for r in docs])
@@ -429,8 +438,16 @@ def api_project(pid):
 
 @app.route("/api/projects/<int:pid>", methods=["DELETE"])
 def api_project_delete(pid):
+    """移入回收站（软删除），可还原。"""
     conn = db.get_conn()
-    conn.execute("DELETE FROM project WHERE id=?", (pid,))
+    conn.execute("UPDATE project SET deleted_at=datetime('now','localtime') "
+                 "WHERE id=?", (pid,))
+    conn.execute("UPDATE doc SET deleted_at=datetime('now','localtime') "
+                 "WHERE project_id=? AND deleted_at IS NULL", (pid,))
+    conn.execute(
+        "UPDATE version SET deleted_at=datetime('now','localtime') "
+        "WHERE doc_id IN (SELECT id FROM doc WHERE project_id=?) "
+        "AND deleted_at IS NULL", (pid,))
     conn.commit()
     return ok()
 
@@ -471,15 +488,16 @@ def api_doc(did):
     if not d:
         return err("稿件不存在", 404)
     if request.method == "DELETE":
-        # 版本、改动点随 doc 级联删除；派生稿的 parent_version_id 置空
-        conn.execute("UPDATE doc SET parent_version_id=NULL WHERE parent_version_id IN "
-                     "(SELECT id FROM version WHERE doc_id=?)", (did,))
-        conn.execute("DELETE FROM doc WHERE id=?", (did,))
+        # 移入回收站：稿件与其下版本一起软删，可还原
+        conn.execute("UPDATE doc SET deleted_at=datetime('now','localtime') "
+                     "WHERE id=?", (did,))
+        conn.execute("UPDATE version SET deleted_at=datetime('now','localtime') "
+                     "WHERE doc_id=? AND deleted_at IS NULL", (did,))
         conn.commit()
-        return ok()
+        return ok(trashed=True)
     versions = conn.execute(
         "SELECT id,n,source,char_count,note,created_at,fmt FROM version "
-        "WHERE doc_id=? ORDER BY n", (did,)
+        "WHERE doc_id=? AND deleted_at IS NULL ORDER BY n", (did,)
     ).fetchall()
 
     # 自愈：若某版（非首版）没有任何改动记录，说明改动链断了
@@ -567,13 +585,37 @@ def api_version_save(did):
     """
     d = request.get_json(force=True)
     body = d.get("body", "")
+    mode = (d.get("mode") or "").strip()   # 空=改当前版；new=另存为新版本
     conn = db.get_conn()
     last = conn.execute(
-        "SELECT * FROM version WHERE doc_id=? ORDER BY n DESC LIMIT 1", (did,)
+        "SELECT * FROM version WHERE doc_id=? AND deleted_at IS NULL "
+        "ORDER BY n DESC LIMIT 1", (did,)
     ).fetchone()
+    plain_len = len(mdconv.strip_md(body))
+
+    # ① 保存当前版本：原地更新最新一版，再拿它跟上一版重算 diff。
+    #    不新建版本节点——这是「保存」，不是「存档」。
+    if mode != "new" and last:
+        prev = conn.execute(
+            "SELECT * FROM version WHERE doc_id=? AND deleted_at IS NULL "
+            "AND n < ? ORDER BY n DESC LIMIT 1", (did, last["n"])).fetchone()
+        conn.execute(
+            """UPDATE version SET body=?, source=?, char_count=?, note=?, fmt='md'
+               WHERE id=?""",
+            (body, d.get("source", "manual"), plain_len,
+             d.get("note", last["note"] or ""), last["id"]),
+        )
+        reindex_version_fts(last["id"], body)
+        changes = []
+        if prev and prev["body"]:
+            changes = differ.diff_versions(prev["body"], body)
+            record_changes(last["id"], prev["id"], changes)
+        conn.commit()
+        return ok(id=last["id"], n=last["n"], changes=len(changes),
+                  stat=differ.summarize(changes) if changes else {},
+                  updated=True)
 
     # 首次保存：只有一版且正文为空/与当前相同 → 原地更新
-    plain_len = len(mdconv.strip_md(body))
     if last and last["n"] == 1 and not (last["body"] or "").strip() and body.strip():
         conn.execute(
             """UPDATE version SET body=?, source=?, char_count=?, note=?, fmt='md',
@@ -624,7 +666,8 @@ def api_version_import(did):
     at = d.get("at")           # None / 0 = 末尾，N = 插到 vN 之后
 
     rows = conn.execute(
-        "SELECT * FROM version WHERE doc_id=? ORDER BY n", (did,)).fetchall()
+        "SELECT * FROM version WHERE doc_id=? AND deleted_at IS NULL "
+        "ORDER BY n", (did,)).fetchall()
     versions = [dict(r) for r in rows]
 
     # 目标插入位置：版本列表下标
@@ -699,24 +742,30 @@ def api_version_delete(vid):
     版本链看上去像丢了数据，diff 的「上一版」也会错位。
     这里删完立即按顺序重编 n，并把 change 记录的 from_version_id 跟着修正。
     """
+    _backup_before("del-version")
     conn = db.get_conn()
     row = conn.execute("SELECT doc_id FROM version WHERE id=?", (vid,)).fetchone()
     if not row:
         return err("版本不存在", 404)
     did = row["doc_id"]
 
-    total = conn.execute("SELECT COUNT(*) c FROM version WHERE doc_id=?",
-                         (did,)).fetchone()["c"]
+    total = conn.execute(
+        "SELECT COUNT(*) c FROM version WHERE doc_id=? AND deleted_at IS NULL",
+        (did,)).fetchone()["c"]
     if total <= 1:
         return err("只剩一个版本，不能删；可删整篇稿")
 
     try:
         conn.execute("BEGIN")
-        conn.execute("DELETE FROM version WHERE id=?", (vid,))
-        # 重排：按原 n 顺序给 1..N
+        # 软删除的版本仍占着 UNIQUE(doc_id,n)。先把它的 n 挪到一个
+        # 负数区间，既不与在用版本冲突，还原时也能看出来需要重编。
+        conn.execute(
+            "UPDATE version SET deleted_at=datetime('now','localtime'), "
+            "n = -id WHERE id=?", (vid,))
+        # 重排：只给未删除的版本按顺序编 1..N
         rows = conn.execute(
-            "SELECT id, n FROM version WHERE doc_id=? ORDER BY n", (did,)
-        ).fetchall()
+            "SELECT id, n FROM version WHERE doc_id=? AND deleted_at IS NULL "
+            "ORDER BY n", (did,)).fetchall()
         # 先挪到临时大值，避开 UNIQUE(doc_id,n) 冲突
         for i, r in enumerate(rows):
             conn.execute("UPDATE version SET n=? WHERE id=?",
@@ -724,6 +773,11 @@ def api_version_delete(vid):
         for i, r in enumerate(rows):
             conn.execute("UPDATE version SET n=? WHERE id=?",
                          (i + 1, r["id"]))
+        # 已软删的版本保持负数编号（不进版本链、不参与重排），
+        # 但要确保它们的 n 不会落在正数区间
+        conn.execute(
+            "UPDATE version SET n = -id WHERE doc_id=? "
+            "AND deleted_at IS NOT NULL AND n > 0", (did,))
         conn.commit()
     except Exception as e:
         conn.rollback()
@@ -792,7 +846,10 @@ def api_material_preview(pid):
     text = d.get("text")
     src = path
     if text is None:
-        if not path or not os.path.isfile(path):
+        path, why = _safe_path(path)
+        if not path:
+            return err(why, 403)
+        if not os.path.isfile(path):
             return err("文件不存在")
         text, method = extract.extract_text(path)
         if not text:
@@ -846,6 +903,9 @@ def api_material_import(pid):
     text = d.get("text")
     src = path
     if text is None:
+        path, why = _safe_path(path)
+        if not path:
+            return err(why, 403)
         if not os.path.isfile(path):
             return err("文件不存在")
         text, method = extract.extract_text(path)
@@ -1231,6 +1291,71 @@ def api_legacy_search():
     return ok(results=index_legacy.search(q, int(request.args.get("limit", 30))))
 
 
+@app.route("/api/legacy/find-folder", methods=["POST"])
+def api_find_folder():
+    """浏览器拿不到绝对路径，按文件夹名在常见位置里找。
+
+    搜索顺序：配置的旧稿根目录 → 用户主目录下的常见文稿目录。
+    找到多个时优先「名字完全匹配且里面有受支持的文档」那个。
+    """
+    d = request.get_json(force=True) or {}
+    name = (d.get("name") or "").strip()
+    sample = (d.get("sample") or "").strip()
+    if not name or "/" in name or "\\" in name:
+        return err("文件夹名不合法")
+
+    roots = []
+    cfg_root = paths.setting("legacy_root") or ""
+    if cfg_root and os.path.isdir(cfg_root):
+        roots.append(os.path.abspath(os.path.expanduser(cfg_root)))
+    home = os.path.expanduser("~")
+    for sub in ("Documents", "文档", "Desktop", "桌面", ""):
+        p = os.path.join(home, sub) if sub else home
+        if os.path.isdir(p) and p not in roots:
+            roots.append(p)
+
+    hits, seen = [], set()
+    for root in roots:
+        if root in seen:
+            continue
+        seen.add(root)
+        # 限深度，别把整个主目录扫一遍
+        base_depth = root.rstrip("/").count("/")
+        for cur, dirs, files in os.walk(root):
+            if cur.rstrip("/").count("/") - base_depth > 6:
+                dirs[:] = []
+                continue
+            # 跳过隐藏目录与虚拟环境这类明显无关的
+            dirs[:] = [x for x in dirs if not x.startswith(".")
+                       and x not in ("node_modules", "Library", "__pycache__")]
+            if os.path.basename(cur) != name:
+                continue
+            supported = [f for f in files
+                         if os.path.splitext(f)[1].lower()
+                         in (".docx", ".doc", ".wps", ".txt", ".md",
+                             ".markdown", ".rtf")]
+            if sample:
+                # 有样本相对路径时，核对子结构对不对得上
+                if not os.path.exists(os.path.join(cur, sample)):
+                    continue
+            if cur in {h[1] for h in hits}:
+                continue
+            hits.append((len(supported), cur))
+            if len(hits) >= 8:
+                break
+        if len(hits) >= 8:
+            break
+
+    if not hits:
+        return ok(path="", guess=name,
+                  hint="没找到同名文件夹，请手动填完整路径")
+
+    hits.sort(key=lambda x: -x[0])
+    _pick_history.add(os.path.realpath(hits[0][1]))
+    return ok(path=hits[0][1],
+              candidates=[h[1] for h in hits[:5]])
+
+
 @app.route("/api/legacy/projects")
 def api_legacy_projects():
     ps = index_legacy.group_projects()
@@ -1242,8 +1367,10 @@ def api_legacy_projects():
 
 @app.route("/api/legacy/file")
 def api_legacy_file():
-    """读旧稿正文（只读）。"""
-    path = request.args.get("path", "")
+    """读旧稿正文（只读）。路径必须在允许范围内。"""
+    path, why = _safe_path(request.args.get("path", ""))
+    if not path:
+        return err(why, 403)
     if not os.path.isfile(path):
         return err("文件不存在", 404)
     text, method = extract.extract_text(path)
@@ -1256,8 +1383,94 @@ TEXT_EXT = {".docx", ".doc", ".wps", ".txt", ".md", ".markdown", ".rtf"}
 SKIP_DIRS = {"备份", "__MACOSX", "node_modules", ".git", ".venv"}
 
 
+# ============ 破坏性操作前自动备份 ============
+# 删项目是 ON DELETE CASCADE，一次误点全没；词库 replace 先删后插，
+# 中途出错就空了。这些操作之前各存一份，出事了能捞回来。
+_last_backup = {"t": 0.0}
+
+
+def _backup_before(tag):
+    """做一次备份，同一分钟内同类操作只备一次，避免连删时刷满磁盘。"""
+    now = time.time()
+    key = tag
+    cache = _last_backup.setdefault("tags", {})
+    if now - cache.get(key, 0) < 60:
+        return ""
+    try:
+        path = backup.backup(f"pre-{tag}")
+        cache[key] = now
+        return os.path.basename(path) if path else ""
+    except Exception as e:                                  # noqa: BLE001
+        print(f"[backup] {tag} 备份失败：{e}")
+        return ""
+
+
+# ============ 路径安全 ============
+# 能读哪些目录：旧稿根目录、上传临时目录、本次会话选过的文件夹。
+# 不设白名单的话，AI 可以让 read_legacy 去读 config.json 里的 Key 再回显。
+_pick_history = set()
+
+
+def _allow_roots():
+    roots = []
+    lr = paths.setting("legacy_root") or ""
+    if lr and os.path.isdir(lr):
+        roots.append(os.path.abspath(os.path.expanduser(lr)))
+    up = os.path.join(paths.DATA_DIR, "uploads")
+    if os.path.isdir(up):
+        roots.append(os.path.abspath(up))
+    roots.extend(_pick_history)
+    return roots
+
+
+def _safe_path(path, extra_roots=None):
+    """校验路径是否在允许范围内。返回 (绝对路径, 错误信息)。
+
+    规则：真实路径（解析符号链接后）必须落在某个允许根目录之下，
+    且不能是配置、密钥这类敏感文件。
+    """
+    if not path:
+        return None, "路径为空"
+    try:
+        real = os.path.realpath(os.path.abspath(os.path.expanduser(str(path))))
+    except (OSError, ValueError):
+        return None, "路径不合法"
+
+    # 敏感文件一律拒
+    base = os.path.basename(real).lower()
+    if base in ("config.json", "ai.json", "station.db", "station.db-wal",
+                "station.db-shm") or base.startswith(".env"):
+        return None, "不允许读取该文件"
+    if os.sep + ".ssh" + os.sep in real or os.sep + ".aws" + os.sep in real:
+        return None, "不允许读取该目录"
+
+    roots = _allow_roots() + list(extra_roots or [])
+    for r in roots:
+        try:
+            rr = os.path.realpath(r)
+        except (OSError, ValueError):
+            continue
+        if real == rr or real.startswith(rr + os.sep):
+            return real, ""
+    return None, "路径不在允许范围内（需在旧稿根目录或上传目录下）"
+
+
+def _safe_prompt(prompt, default="选择要导入的文件夹"):
+    """把传入的提示语净化成安全字符串。
+
+    macOS 走 osascript、Windows 走 PowerShell，两者都是把字符串拼进
+    脚本源码里执行。prompt 来自请求体，含 " 或 ' 就能闭合字符串注入命令。
+    这里只保留中英文数字空格和少量标点，并限长。
+    """
+    # 括号也去掉——PowerShell/AppleScript 里 () 能攒出子表达式
+    p = re.sub(r"[^\w\u4e00-\u9fff ，。、：\-—！!？?]", "", str(prompt or ""))
+    p = p.strip()[:40]
+    return p or default
+
+
 def _pick_folder_native(prompt):
     """各平台弹一次原生目录选择框，返回路径；选不到返回空串。"""
+    prompt = _safe_prompt(prompt)
     if sys.platform == "darwin":
         cmd = ["osascript", "-e",
                f'POSIX path of (choose folder with prompt "{prompt}")']
@@ -1296,6 +1509,7 @@ def api_pick_folder():
     path = _pick_folder_native(prompt)
     if not path:
         return err("没选到文件夹，直接在输入框里填路径也一样", 501)
+    _pick_history.add(os.path.realpath(path))
     return ok(path=path)
 
 
@@ -1598,6 +1812,114 @@ def _save_skills_conf(patch):
     paths.clear_cache()
 
 
+# ============ 回收站 ============
+TRASH_KINDS = {"project": ("project", "name"), "doc": ("doc", "title"),
+               "version": ("version", "n")}
+
+
+@app.route("/api/trash")
+def api_trash():
+    """回收站清单：已软删除的项目 / 稿件 / 版本。"""
+    conn = db.get_conn()
+    out = []
+    for r in conn.execute(
+            "SELECT id, name, deleted_at FROM project "
+            "WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC"):
+        out.append({"kind": "project", "id": r["id"], "label": r["name"],
+                    "deleted_at": r["deleted_at"]})
+    for r in conn.execute(
+            "SELECT d.id, d.title, d.deleted_at, p.name AS pname "
+            "FROM doc d LEFT JOIN project p ON p.id=d.project_id "
+            "WHERE d.deleted_at IS NOT NULL AND p.deleted_at IS NULL "
+            "ORDER BY d.deleted_at DESC"):
+        out.append({"kind": "doc", "id": r["id"], "label": r["title"],
+                    "parent": r["pname"], "deleted_at": r["deleted_at"]})
+    for r in conn.execute(
+            "SELECT v.id, v.n, v.char_count, v.deleted_at, d.title, d.id AS did "
+            "FROM version v JOIN doc d ON d.id=v.doc_id "
+            "WHERE v.deleted_at IS NOT NULL AND d.deleted_at IS NULL "
+            "ORDER BY v.deleted_at DESC"):
+        out.append({"kind": "version", "id": r["id"], "label": f"v{r['n']}",
+                    "parent": r["title"], "chars": r["char_count"],
+                    "deleted_at": r["deleted_at"]})
+    out.sort(key=lambda x: x["deleted_at"] or "", reverse=True)
+    return ok(items=out, total=len(out))
+
+
+@app.route("/api/trash/<kind>/<int:oid>/restore", methods=["POST"])
+def api_trash_restore(kind, oid):
+    """从回收站还原。"""
+    if kind not in TRASH_KINDS:
+        return err("不认识的对象类型")
+    conn = db.get_conn()
+    if kind == "project":
+        conn.execute("UPDATE project SET deleted_at=NULL WHERE id=?", (oid,))
+        conn.execute("UPDATE doc SET deleted_at=NULL WHERE project_id=?", (oid,))
+        conn.execute("UPDATE version SET deleted_at=NULL WHERE doc_id IN "
+                     "(SELECT id FROM doc WHERE project_id=?)", (oid,))
+        # 项目还原后，手工删过的稿件不该跟着复活——这里只还原项目本身，
+        # 稿件/版本按「和项目一起删的」处理，一并恢复更符合直觉
+    elif kind == "doc":
+        row = conn.execute("SELECT project_id FROM doc WHERE id=?",
+                           (oid,)).fetchone()
+        if not row:
+            return err("稿件不存在", 404)
+        pj = conn.execute("SELECT deleted_at FROM project WHERE id=?",
+                          (row["project_id"],)).fetchone()
+        if pj and pj["deleted_at"]:
+            return err("所属项目也在回收站里，先还原项目")
+        conn.execute("UPDATE doc SET deleted_at=NULL WHERE id=?", (oid,))
+        conn.execute("UPDATE version SET deleted_at=NULL WHERE doc_id=?", (oid,))
+    else:
+        row = conn.execute("SELECT doc_id FROM version WHERE id=?",
+                           (oid,)).fetchone()
+        if not row:
+            return err("版本不存在", 404)
+        dj = conn.execute("SELECT deleted_at FROM doc WHERE id=?",
+                          (row["doc_id"],)).fetchone()
+        if dj and dj["deleted_at"]:
+            return err("所属稿件也在回收站里，先还原稿件")
+        # 还原的版本排到末尾：它的旧编号已被后面的版本占用
+        mx = conn.execute(
+            "SELECT COALESCE(MAX(n),0) m FROM version WHERE doc_id=? "
+            "AND deleted_at IS NULL", (row["doc_id"],)).fetchone()["m"]
+        conn.execute("UPDATE version SET deleted_at=NULL, n=? WHERE id=?",
+                     (mx + 1, oid))
+    conn.commit()
+    return ok()
+
+
+@app.route("/api/trash/<kind>/<int:oid>", methods=["DELETE"])
+def api_trash_purge(kind, oid):
+    """彻底删除（不可恢复）。"""
+    if kind not in TRASH_KINDS:
+        return err("不认识的对象类型")
+    conn = db.get_conn()
+    if kind == "project":
+        conn.execute("DELETE FROM project WHERE id=?", (oid,))
+    elif kind == "doc":
+        conn.execute("DELETE FROM doc WHERE id=?", (oid,))
+    else:
+        conn.execute("DELETE FROM version WHERE id=?", (oid,))
+    conn.commit()
+    return ok()
+
+
+@app.route("/api/trash/empty", methods=["POST"])
+def api_trash_empty():
+    """清空回收站。"""
+    conn = db.get_conn()
+    n = 0
+    for sql, args in (
+        ("DELETE FROM version WHERE deleted_at IS NOT NULL", ()),
+        ("DELETE FROM doc WHERE deleted_at IS NOT NULL", ()),
+        ("DELETE FROM project WHERE deleted_at IS NOT NULL", ()),
+    ):
+        n += conn.execute(sql, args).rowcount
+    conn.commit()
+    return ok(purged=n)
+
+
 # ============ docx 导出格式 ============
 @app.route("/api/fonts")
 def api_fonts():
@@ -1610,7 +1932,8 @@ def api_docx_format():
     conn_ok = True
     if request.method == "GET":
         fmt = mdconv.normalize_format(paths.setting("docx") or {})
-        return ok(format=fmt, defaults=mdconv.DEFAULT_FORMAT)
+        return ok(format=mdconv.public_format(fmt),
+                  defaults=mdconv.public_format(mdconv.normalize_format(None)))
 
     d = request.get_json(force=True) or {}
     fmt = mdconv.normalize_format(d.get("format") or d)
@@ -1626,7 +1949,7 @@ def api_docx_format():
     os.chmod(tmp, 0o600)
     os.replace(tmp, paths.CONFIG_PATH)
     paths.clear_cache()
-    return ok(format=fmt)
+    return ok(format=mdconv.public_format(fmt))
 
 
 @app.route("/api/docx/preview", methods=["POST"])
@@ -2638,6 +2961,13 @@ def api_lexicon_import():
     if not isinstance(items, list):
         return err("文件格式不对：缺少 items 数组")
     mode = d.get("mode") or "merge"
+    # replace 是先清空再灌，中途出错库就空了；先把数据落盘校验一遍
+    if mode == "replace":
+        good = [x for x in items if isinstance(x, dict)
+                and (x.get("word") or "").strip()]
+        if not good:
+            return err("文件里没有可用词条，已取消导入（原词库未动）")
+        _backup_before("lexicon-replace")
     conn = db.get_conn()
     if mode == "replace":
         conn.execute("DELETE FROM lexicon")

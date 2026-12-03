@@ -292,8 +292,63 @@ UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
       "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122 Safari/537.36")
 
 
+# ============ SSRF 防护 ============
+# 网页正文 → 模型上下文 → 模型调 fetch_url → 本机内部服务。
+# 不拦的话能把 127.0.0.1 上的 DSH、云元数据 169.254.169.254、
+# 内网台账全抓下来回显给用户。
+MAX_BYTES = 5 * 1024 * 1024          # 响应体上限 5MB
+
+
+def _is_private_host(host):
+    import ipaddress
+    import socket
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        try:
+            ip = ipaddress.ip_address(socket.gethostbyname(host))
+        except Exception:                                  # noqa: BLE001
+            return True            # 解析不了就当危险
+    return (ip.is_private or ip.is_loopback or ip.is_link_local
+            or ip.is_reserved or ip.is_multicast or ip.is_unspecified)
+
+
+def _guard_url(url):
+    """拒绝内网地址。返回 (url, 错误信息)。"""
+    from urllib.parse import urlparse
+    u = _normalize_url(url)
+    p = urlparse(u)
+    if p.scheme not in ("http", "https"):
+        return None, "只支持 http/https"
+    host = (p.hostname or "").lower()
+    if not host:
+        return None, "地址缺少主机名"
+    if host in ("localhost", "localhost.localdomain") or host.endswith(".local"):
+        return None, "不允许访问本机或局域网地址"
+    if _is_private_host(host):
+        return None, "不允许访问内网 / 保留地址"
+    return u, ""
+
+
+def _read_capped(resp, cap=MAX_BYTES):
+    """按块读，超上限就截断，避免一个超大响应把内存吃满。"""
+    buf = bytearray()
+    while True:
+        chunk = resp.read(65536)
+        if not chunk:
+            break
+        buf += chunk
+        if len(buf) >= cap:
+            buf = buf[:cap]
+            break
+    return bytes(buf)
+
+
 def _http_get(url, timeout=25):
-    """直接抓网页 HTML。"""
+    """直接抓网页 HTML。内网地址一律拒绝。"""
+    url, why = _guard_url(url)
+    if not url:
+        raise FetchError(why)
     req = urllib.request.Request(url, headers={
         "User-Agent": UA,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -301,7 +356,7 @@ def _http_get(url, timeout=25):
     })
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read()
+            raw = _read_capped(resp)
             ctype = (resp.headers.get("Content-Type") or "").lower()
             final_url = resp.geturl()
     except urllib.error.HTTPError as exc:

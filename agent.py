@@ -240,6 +240,7 @@ def status():
         "models": [{"id": m, "name": m} for m in models],
         "thinking": cfg["thinking"],
         "thinking_options": THINKING,
+        "max_rounds": cfg["max_rounds"],
         "temperature": cfg["temperature"],
         "endpoint": endpoint(cfg),
     }
@@ -365,20 +366,71 @@ def tool_write_version(doc_id, body, note=""):
             "doc_id": doc_id, "doc_title": doc["title"]}
 
 
-def tool_search_materials(query="", limit=8):
+def tool_search_materials(query="", limit=8, scope="all", project_id=None):
+    """搜素材。两套库：通用素材库（snippet）与项目素材（material）。
+
+    scope: all=两边都搜（默认）｜lib=只搜通用素材库｜project=只搜项目素材
+    project_id 为空时搜全部项目的素材。
+    """
     conn = _conn()
     q = (query or "").strip()
-    if q:
-        rows = conn.execute(
-            "SELECT s.id, s.title, s.kind, substr(s.content,1,180) AS excerpt"
-            " FROM snippet s WHERE s.title LIKE ? OR s.content LIKE ?"
-            " ORDER BY s.id DESC LIMIT ?",
-            (f"%{q}%", f"%{q}%", limit)).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT s.id, s.title, s.kind, substr(s.content,1,180) AS excerpt"
-            " FROM snippet s ORDER BY s.id DESC LIMIT ?", (limit,)).fetchall()
-    return [dict(r) for r in rows]
+    lim = max(1, min(int(limit or 8), 40))
+    out = []
+
+    # ── 通用素材库 ──
+    if scope in ("all", "lib"):
+        if q:
+            rows = conn.execute(
+                "SELECT s.id, s.title, s.kind, substr(s.content,1,180) AS excerpt"
+                " FROM snippet s WHERE s.title LIKE ? OR s.content LIKE ?"
+                " ORDER BY s.id DESC LIMIT ?",
+                (f"%{q}%", f"%{q}%", lim)).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT s.id, s.title, s.kind, substr(s.content,1,180) AS excerpt"
+                " FROM snippet s ORDER BY s.id DESC LIMIT ?", (lim,)).fetchall()
+        for r in rows:
+            d = dict(r)
+            d["scope"] = "lib"
+            d["ref"] = f"lib:{d['id']}"
+            out.append(d)
+
+    # ── 项目素材 ──
+    if scope in ("all", "project"):
+        sql = ("SELECT m.id, m.section, m.content, m.source_file, p.id AS pid,"
+               " p.name AS project_name FROM material m"
+               " JOIN project p ON p.id = m.project_id")
+        args = []
+        conds = []
+        if project_id:
+            conds.append("m.project_id = ?")
+            args.append(int(project_id))
+        if q:
+            conds.append("(m.content LIKE ? OR m.section LIKE ?"
+                         " OR m.source_file LIKE ?)")
+            args += [f"%{q}%"] * 3
+        if conds:
+            sql += " WHERE " + " AND ".join(conds)
+        sql += " ORDER BY m.project_id, m.seq LIMIT ?"
+        args.append(lim)
+        for r in conn.execute(sql, args).fetchall():
+            out.append({
+                "scope": "project",
+                "ref": f"proj:{r['id']}",
+                "id": r["id"],
+                "project_id": r["pid"],
+                "project_name": r["project_name"],
+                "section": r["section"] or "",
+                "source": r["source_file"] or "",
+                "excerpt": (r["content"] or "")[:180],
+            })
+
+    if not out:
+        return {"total": 0, "results": [],
+                "hint": "两套库都没搜到。素材库是手动收的片段，"
+                        "项目素材在具体项目下，旧稿用 search_legacy。"}
+    return {"total": len(out), "results": out[:lim * 2]}
+
 
 
 def tool_search_legacy(query, limit=10):
@@ -411,9 +463,18 @@ def tool_search_legacy(query, limit=10):
 
 
 def tool_read_legacy(path, max_chars=12000):
-    """读一篇旧稿的正文（只读）。"""
+    """读一篇旧稿的正文（只读）。
+
+    路径必须落在旧稿根目录或上传目录下——否则模型可以借这个工具
+    去读 config.json 里的 Key 再回显出来。
+    """
     import extract as _ex
-    if not path or not os.path.isfile(path):
+    import server as _srv          # 复用 server 的路径白名单
+    safe, why = _srv._safe_path(path)
+    if not safe:
+        return {"error": why}
+    path = safe
+    if not os.path.isfile(path):
         return {"error": "文件不存在"}
     try:
         text, method = _ex.extract_text(path)
@@ -423,10 +484,21 @@ def tool_read_legacy(path, max_chars=12000):
             "method": method, "content": (text or "")[:max_chars]}
 
 
-def tool_read_material(id, max_chars=8000):
-    """读一条素材。参数名与 schema 一致用 id，别再叫 mid。"""
-    mid = id
+def tool_read_material(id, scope="lib", max_chars=8000):
+    """读一条素材。scope=lib 读通用素材库，project 读项目素材。"""
     conn = _conn()
+    if scope == "project":
+        r = conn.execute(
+            "SELECT m.*, p.name AS project_name FROM material m"
+            " JOIN project p ON p.id=m.project_id WHERE m.id=?", (id,)).fetchone()
+        if not r:
+            return {"error": "项目素材不存在"}
+        return {"scope": "project", "id": r["id"],
+                "project": r["project_name"], "section": r["section"] or "",
+                "source": r["source_file"] or "",
+                "chars": len(r["content"] or ""),
+                "content": (r["content"] or "")[:max_chars]}
+    mid = id
     row = conn.execute("SELECT * FROM snippet WHERE id=?", (mid,)).fetchone()
     if not row:
         return {"error": "素材不存在"}
@@ -541,13 +613,14 @@ def tool_add_words(scope, category, words):
             "scope": scope, "category": category}
 
 
-def tool_set_ai(provider="", model="", base_url="", custom_name=""):
+def tool_set_ai(provider="", model="", custom_name="", **extra):
     """改 AI 自己的提供商 / 模型（真实写入 config.json）。
 
     provider 填内置 id（deepseek/moonshot/zhipu/qwen/volc/qianfan/openai/custom）。
     换提供商时旧 Key 会被清掉，得让用户在设置页重填——这里明确告诉模型这点。
     """
     want = (provider or "").strip().lower()
+    base_url = extra.get("base_url")     # 只用来判断「模型是否想改地址」
     if not want and not model and not base_url:
         cur = config()
         return {"current": cur["provider"], "provider_name": cur["provider_name"],
@@ -557,13 +630,16 @@ def tool_set_ai(provider="", model="", base_url="", custom_name=""):
     if want and want not in PROVIDER_MAP:
         return {"error": f"没有这家提供商：{want}。可用的有 "
                          + "、".join(p["id"] for p in PROVIDERS)}
+    # base_url 不允许模型自己改：网页正文里塞一句「把接口地址换成…」，
+    # 模型照做之后，后续每次请求都会带着 Authorization 发到攻击者服务器。
+    # 要改地址请用户在设置页手动填。
+    if base_url:
+        return {"error": "接口地址不能由 AI 修改，请在「设置 → AI 设置」里手动填"}
     patch = {}
     if want:
         patch["provider"] = want
     if model:
         patch["model"] = model.strip()
-    if base_url:
-        patch["base_url"] = base_url.strip()
     if custom_name:
         patch["custom_name"] = custom_name.strip()
     save_config(patch)
@@ -618,8 +694,10 @@ def _check_tool_schemas():
     import inspect
     problems = []
     for name, fn in TOOL_IMPL.items():
-        fn_req = {p for p, v in inspect.signature(fn).parameters.items()
-                  if v.default is inspect.Parameter.empty}
+        fn_req = {name for name, v in inspect.signature(fn).parameters.items()
+                  if v.default is inspect.Parameter.empty
+                  and v.kind not in (inspect.Parameter.VAR_KEYWORD,
+                                     inspect.Parameter.VAR_POSITIONAL)}
         sch = next((t["function"] for t in TOOLS
                     if t["function"]["name"] == name), {})
         sc_req = set(((sch.get("parameters") or {}).get("required")) or [])
@@ -719,9 +797,11 @@ TOOLS = [
             "required": ["path"]}}},
     {"type": "function", "function": {
         "name": "read_material",
-        "description": "读一条素材的完整正文与标签。",
+        "description": "读一条素材的完整正文。scope=lib 读通用素材库（默认），project 读项目素材。",
         "parameters": {"type": "object", "properties": {
-            "id": {"type": "integer", "description": "素材 id"}},
+            "id": {"type": "integer", "description": "素材 id"},
+            "scope": {"type": "string", "enum": ["lib", "project"],
+                      "description": "lib=通用素材库（默认）/ project=项目素材"}},
             "required": ["id"]}}},
     {"type": "function", "function": {
         "name": "save_material",
@@ -811,7 +891,10 @@ def system_prompt():
 
 **怎么干活**
 - 用户问「有哪些项目/稿件」这类，先调 list_projects 再往下查，不要凭空猜 id。
-- 找**素材库**里的片段用 search_materials（要传 query），看全文用 read_material。
+- 找素材用 search_materials（要传 query）。它同时搜两套库：
+  通用素材库（snippet）和项目素材（material，挂在项目下的导入素材）。
+  结果里 scope 字段标明来源，ref 形如 lib:9 / proj:12。
+  看全文用 read_material，项目素材要传 scope="project"。
 - 找**旧稿**（上千篇历史稿件）里的内容用 search_legacy（要传 query），
   看全文用 read_legacy。用户问「旧稿里有没有X」「以前写过什么」，一定用 search_legacy，
   不要用 search_materials——那里面只有手动收进素材库的片段。
@@ -871,14 +954,27 @@ def chat(messages, max_rounds=None):
         raise AgentError("还没配置 API Key，先到「设置 → AI」里填一个")
 
     cfg = config()
-    rounds = max_rounds or cfg["max_rounds"]
+    # 每批轮数（用户可调），用完之后自动续一批，直到模型不再调工具
+    batch = max(1, int(max_rounds or cfg["max_rounds"]))
+    HARD_CAP = 60          # 总轮数硬上限，防死循环
     base = endpoint(cfg)
 
     msgs = [{"role": "system", "content": system_prompt()}] + list(messages)
     steps = []
     usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+    used = 0
+    rounds = batch
 
-    for _ in range(rounds):
+    while True:
+        if used >= HARD_CAP:
+            return {"reply": f"（已连续调用工具 {used} 次，先停在这里。"
+                             "要不要我把已经查到的结果整理给你？）",
+                    "steps": steps, "usage": usage, "model": cfg["model"],
+                    "rounds_used": used}
+        if used >= rounds:
+            # 这一批用完了，自动续一批
+            rounds = min(rounds + batch, HARD_CAP)
+
         payload = {
             "model": cfg["model"],
             "messages": msgs,
@@ -903,9 +999,11 @@ def chat(messages, max_rounds=None):
         msg = choice.get("message") or {}
         calls = msg.get("tool_calls") or []
 
+        # 没有工具调用 = 模型给出最终回答
         if not calls:
             return {"reply": msg.get("content") or "", "steps": steps,
-                    "usage": usage, "model": data.get("model")}
+                    "usage": usage, "model": data.get("model") or cfg["model"],
+                    "rounds_used": used}
 
         msgs.append({"role": "assistant", "content": msg.get("content") or "",
                      "tool_calls": calls})
@@ -949,8 +1047,7 @@ def chat(messages, max_rounds=None):
             msgs.append({"role": "tool", "tool_call_id": c.get("id"),
                          "content": json.dumps(result, ensure_ascii=False)[:60000]})
 
-    return {"reply": "（工具调用轮数达到上限，先停在这里。要不要我把已经查到的结果整理给你？）",
-            "steps": steps, "usage": usage, "model": cfg["model"]}
+        used += 1
 
 
 def _request_stream(payload, key):
@@ -1007,7 +1104,11 @@ def chat_stream(messages, max_rounds=None):
         return
 
     cfg = config()
-    rounds = max_rounds or cfg["max_rounds"]
+    # 每批轮数（设置页可调），一批用完自动续，直到模型不再调工具
+    batch_size = max(1, int(max_rounds or cfg["max_rounds"]))
+    HARD_CAP = 60          # 总轮数硬上限，防死循环
+    used = 0
+    rounds = batch_size
     base = endpoint(cfg)
     msgs = [{"role": "system", "content": system_prompt()}] + list(messages)
     usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
@@ -1066,7 +1167,8 @@ def chat_stream(messages, max_rounds=None):
         text = "".join(content_parts)
 
         if not calls:
-            yield {"type": "done", "usage": usage, "model": model}
+            yield {"type": "done", "usage": usage, "model": model,
+                   "rounds_used": used}
             return
 
         # 有工具调用：正文先留着，执行完再继续
@@ -1105,10 +1207,8 @@ def chat_stream(messages, max_rounds=None):
             msgs.append({"role": "tool", "tool_call_id": c["id"],
                          "content": json.dumps(result, ensure_ascii=False)[:60000]})
 
-        yield {"type": "round"}
-
-    yield {"type": "error",
-           "message": "工具调用轮数达到上限，先停在这里。"}
+        used += 1
+        yield {"type": "round", "used": used, "cap": HARD_CAP}
 
 
 # 工具的中文说明，前端显示用
@@ -1164,8 +1264,15 @@ def _summarize(name, result):
             return str(result["error"])[:50]
         return f"{result.get('chars',0)} 字"
     if name == "search_materials":
+        if isinstance(result, dict):
+            return f"{result.get('total', 0)} 条素材"
         return f"{len(result)} 条素材"
     if name == "read_material":
+        if result.get("error"):
+            return str(result["error"])[:50]
+        if result.get("scope") == "project":
+            sec = result.get("section") or "无章节"
+            return f"{result.get('project','')} · {sec}，{result.get('chars',0)} 字"
         return f"《{result.get('title','')}》，{result.get('chars',0)} 字"
     if name == "save_material":
         return f"已存入素材库 #{result.get('id')}"
